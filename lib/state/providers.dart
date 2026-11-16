@@ -9,13 +9,17 @@ import '../data/health/provider_health.dart';
 import '../data/location/location_service.dart';
 import '../data/location/position_source.dart';
 import '../data/repository/weather_repository.dart';
+import '../data/settings/search_history_store.dart';
 import '../data/settings/settings_store.dart';
 import '../domain/models/legal_consent.dart';
+import '../domain/search/history.dart';
 import '../domain/models/settings.dart';
 import '../domain/provider/weather_provider.dart';
 import '../domain/time/t01_time_base.dart';
 import 'city_notifier.dart';
 import 'consent_notifier.dart';
+import 'nearby_notifier.dart';
+import 'search_history_notifier.dart';
 import 'cost_notifier.dart';
 import 'infra.dart';
 import 'search_notifier.dart';
@@ -135,4 +139,19 @@ final weatherStateProvider = weatherNotifierProvider;
 
 final searchProvider = NotifierProvider<SearchNotifier, SearchState>(
   SearchNotifier.new,
+);
+
+/// P2-11：搜索历史（本机、最多 20 条、可清空）。
+final searchHistoryStoreProvider = Provider<SearchHistoryStore>(
+  (ref) => SearchHistoryStore(ref.watch(keyValueStoreProvider)),
+);
+
+final searchHistoryProvider =
+    NotifierProvider<SearchHistoryNotifier, List<SearchHistoryEntry>>(
+      SearchHistoryNotifier.new,
+    );
+
+/// P2-11：搜索页「附近城市」。
+final nearbyProvider = NotifierProvider<NearbyNotifier, NearbyState>(
+  NearbyNotifier.new,
 );

@@ -94,6 +94,14 @@ abstract final class UiStrings {
   static const String searchPopulationPrefix = '常住人口约';
   static const String searchAlreadyAdded = '已在列表中';
   static const String searchAdded = '已添加';
+  static const String nearbyTitle = '附近城市';
+  static const String nearbyAlreadyAdded = '已在列表中';
+  static const String recentSearches = '最近搜索';
+  static const String clearHistory = '清空';
+  static const String historyToday = '今天';
+  static const String historyYesterday = '昨天';
+  static const String historyEarlier = '更早';
+  static const String historyCleared = '已清空搜索历史';
 
   // 设置
   static const String settingsTitle = '设置';

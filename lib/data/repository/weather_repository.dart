@@ -459,6 +459,24 @@ class WeatherRepository {
     );
   }
 
+  /// P2-11：坐标 → 附近城市（搜索页「附近城市」用）。
+  ///
+  /// 不额外申请定位权限：只用调用方给的坐标（当前定位城市或上次定位坐标）。
+  /// 失败/未配置一律返回空列表，搜索页据此隐藏该区块，不显示空壳。
+  Future<List<GeoCandidate>> nearbyCities(
+    GeoPoint p, {
+    int number = 6,
+  }) async {
+    final qw = qweather;
+    if (qw == null) return const [];
+    final result = await qw.cityLookup(
+      '${p.lon.toStringAsFixed(4)},${p.lat.toStringAsFixed(4)}',
+      number: number,
+      range: QWeatherApi.defaultRange,
+    );
+    return result.valueOrNull ?? const [];
+  }
+
   /// L-02：坐标 → 城市名（允许后到）。
   Future<ResolvedLocationName> resolveName(
     Location loc, {

@@ -7,8 +7,12 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../domain/models/geocandidate.dart';
 import '../../domain/models/location.dart';
+import '../../domain/search/history.dart';
+import '../../state/nearby_notifier.dart';
 import '../../state/providers.dart';
 import '../../state/search_notifier.dart';
+import '../widgets/nearby_cities_section.dart';
+import '../widgets/search_history_section.dart';
 import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
 
@@ -29,7 +33,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _controller = TextEditingController()..addListener(_handleTextChanged);
     // 不要带着上一次的查询结果进来（post-frame：避免在构建期改 Provider）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(searchProvider.notifier).clear();
+      if (!mounted) return;
+      ref.read(searchProvider.notifier).clear();
+      // P2-11：附近城市用「已有的定位坐标」取，不在这里再弹权限。
+      ref.read(nearbyProvider.notifier).load();
     });
   }
 
@@ -81,6 +88,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
     await notifier.select(location.id);
     notifier.dismissAddCityHint();
+    // P2-11：记的是「选中过的城市名」，不是输入过程。
+    await ref.read(searchHistoryProvider.notifier).add(candidate.name);
     if (!mounted) return;
     // 搜索可能从主屏或城市页进入：pop 到主屏（根路由）。
     Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
@@ -102,7 +111,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(searchProvider);
+    final history = ref.watch(searchHistoryProvider);
     final theme = Theme.of(context);
+    final historyGroups = groupSearchHistory(
+      history,
+      now: ref.read(clockProvider).now(),
+    );
 
     return ScenePageScaffold(
       title: UiStrings.searchTitle,
@@ -157,8 +171,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           Expanded(
             child: _SearchBody(
               state: state,
+              nearby: ref.watch(nearbyProvider),
+              historyGroups: historyGroups,
               onSelect: _selectCandidate,
               onRetry: () => ref.read(searchProvider.notifier).retry(),
+              onPickHistory: (String query) {
+                _controller.text = query;
+                _controller.selection = TextSelection.collapsed(
+                  offset: query.length,
+                );
+              },
+              onClearHistory: () async {
+                // 先取 messenger，避免 await 之后再用 context。
+                final messenger = ScaffoldMessenger.of(context);
+                await ref.read(searchHistoryProvider.notifier).clear();
+                messenger.showSnackBar(
+                  const SnackBar(content: Text(UiStrings.historyCleared)),
+                );
+              },
             ),
           ),
         ],
@@ -170,13 +200,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 class _SearchBody extends StatelessWidget {
   const _SearchBody({
     required this.state,
+    required this.nearby,
+    required this.historyGroups,
     required this.onSelect,
     required this.onRetry,
+    required this.onPickHistory,
+    required this.onClearHistory,
   });
 
   final SearchState state;
+  final NearbyState nearby;
+  final List<SearchHistoryGroup> historyGroups;
   final Future<void> Function(GeoCandidate candidate) onSelect;
   final Future<void> Function() onRetry;
+  final void Function(String query) onPickHistory;
+  final VoidCallback onClearHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -206,13 +244,33 @@ class _SearchBody extends StatelessWidget {
       );
     }
 
+    final showIdle = state.query.trim().isEmpty;
     return RefreshIndicator(
       onRefresh: onRetry,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          UiSpacing.lg,
+          UiSpacing.sm,
+          UiSpacing.lg,
+          UiSpacing.xxl,
+        ),
         children: <Widget>[
+          // P2-11：输入框为空时，先给「附近城市」——比让用户想一个城市名更常用。
+          if (showIdle && nearby.hasData) ...<Widget>[
+            NearbyCitiesSection(nearby: nearby, onSelect: onSelect),
+            const SizedBox(height: UiSpacing.lg),
+          ],
+          if (showIdle && historyGroups.isNotEmpty) ...<Widget>[
+            SearchHistorySection(
+              groups: historyGroups,
+              onSelect: onPickHistory,
+              onClear: onClearHistory,
+            ),
+            const SizedBox(height: UiSpacing.lg),
+          ],
           SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.45,
+            height: MediaQuery.sizeOf(context).height * (showIdle ? 0.3 : 0.45),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(UiSpacing.xl),
