@@ -34,6 +34,7 @@ class _AqiCardState extends State<AqiCard> {
         ? UiStrings.aqiWindowShort
         : UiStrings.aqiWindow;
     final canExpand = aqi.items.isNotEmpty;
+    final realtime = aqi.realtime;
 
     return GlassCard(
       foreground: foreground,
@@ -52,7 +53,8 @@ class _AqiCardState extends State<AqiCard> {
             label:
                 '${UiStrings.semanticsAqi}，${aqi.value}，${aqi.bandLabel}，'
                 '${aqi.advice}'
-                '${aqi.primaryLabel == null ? '' : '，首要污染物 ${aqi.primaryLabel}'}',
+                '${aqi.primaryLabel == null ? '' : '，首要污染物 ${aqi.primaryLabel}'}'
+                '${realtime == null ? '' : '，${realtime.windowLabel} ${realtime.value}，${realtime.bandLabel}'}',
             child: Row(
               children: <Widget>[
                 Container(
@@ -112,6 +114,44 @@ class _AqiCardState extends State<AqiCard> {
               ],
             ),
           ),
+          // P1-3：可选的实时（当小时）口径第二行，与 24h 主口径并存而不是替换。
+          if (realtime != null) ...<Widget>[
+            const SizedBox(height: UiSpacing.xs),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: AqiColors.colorFor(realtime.colorKey),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: UiSpacing.xs),
+                Text(
+                  realtime.windowLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: foreground.secondary,
+                  ),
+                ),
+                const SizedBox(width: UiSpacing.xs),
+                Text(
+                  realtime.value,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: foreground.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: UiSpacing.xxs),
+                Text(
+                  realtime.bandLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: foreground.secondary,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: UiSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

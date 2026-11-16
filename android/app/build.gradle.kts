@@ -1,11 +1,23 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// P0-1 正式签名：口令与证书路径只放在不入库的 android/key.properties（见 .gitignore）。
+// 文件缺失时回落到 debug 签名，保证 CI / 新克隆仍能构建（发布包必须存在该文件）。
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
 android {
-    namespace = "com.tianqi.tianqi"
+    namespace = "com.qinglan.weather"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,10 +27,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.tianqi.tianqi"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = "com.qinglan.weather"
         // 最低 Android 8.0（API 26）—— 覆盖 95%+ 在用设备，Flutter 默认下限（设计文档 §1.3 / D6）
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
@@ -30,11 +39,30 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                // 相对 android/（key.properties 所在目录）解析，不是 android/app/。
+                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                if (hasReleaseKeystore) {
+                    signingConfigs.getByName("release")
+                } else {
+                    // 仅用于「没有证书的本地/CI 构建」，正式发布包必须带 key.properties。
+                    logger.warn(
+                        "WARNING: android/key.properties 缺失，release 包回落到 debug 签名，不可上架。",
+                    )
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }

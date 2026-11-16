@@ -5,6 +5,7 @@ import '../theme/tokens.dart';
 import '../theme/u03_contrast.dart';
 import '../../domain/models/weather_alert.dart';
 import '../../domain/view/view_data.dart';
+import '../screens/alert_detail_screen.dart';
 
 /// 多条预警：最多展示 3 条，剩余数量用角标提示。
 class AlertList extends StatelessWidget {
@@ -61,11 +62,16 @@ class AlertBanner extends StatelessWidget {
 
     return Semantics(
       container: true,
+      button: true,
       excludeSemantics: true,
       label:
           '${alert.title}，${_severityLabel(alert.severity)}预警，'
           '${alert.source.isEmpty ? '' : '发布机构 ${alert.source}'}',
-      child: Container(
+      onTap: () => _openDetail(context),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openDetail(context),
+        child: Container(
         constraints: const BoxConstraints(minHeight: kMinTouchTarget),
         padding: const EdgeInsets.symmetric(
           horizontal: UiSpacing.md,
@@ -123,6 +129,15 @@ class AlertBanner extends StatelessWidget {
               ),
           ],
         ),
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AlertDetailScreen(alert: alert),
       ),
     );
   }

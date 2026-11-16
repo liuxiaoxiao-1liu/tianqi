@@ -1,6 +1,7 @@
 import '../advice/w16_advice.dart';
 import '../aqi/aqi_types.dart';
 import '../aqi/q01_decide.dart';
+import '../aqi/q03_band.dart';
 import '../aqi/q04_sort.dart';
 import '../data/t02_missing.dart';
 import '../format/t06_format.dart';
@@ -276,7 +277,18 @@ ViewData buildViewData({
         items: reading.items,
         primary: reading.primary,
       );
+      // P1-3：设置打开且源给了 1 小时值时，补一条实时口径（不替换主口径）。
+      final realtimeAqi = settings.showRealtimeAqi ? aq.cnAqi1h : null;
+      final realtimeBand = aqiBandInfo(realtimeAqi);
       aqiView = AqiView(
+        realtime: realtimeAqi == null
+            ? null
+            : AqiRealtimeView(
+                value: fmt.format(realtimeAqi.toDouble(), ValueStyle.aqi),
+                bandLabel: realtimeBand.label,
+                colorKey: realtimeBand.colorKey,
+                windowLabel: '实时 1 小时',
+              ),
         value: fmt.format(reading.value!.toDouble(), ValueStyle.aqi),
         bandLabel: band.label,
         colorKey: band.colorKey,
@@ -324,6 +336,10 @@ ViewData buildViewData({
             severity: a.severity,
             colorKey: _alertColorKey(a.severity),
             source: a.source,
+            description: a.description,
+            endAt: a.endAt,
+            issuedAt: a.issuedAt,
+            eventCode: a.eventCode,
           ),
         )
         .toList();

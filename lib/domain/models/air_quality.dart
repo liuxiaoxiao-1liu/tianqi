@@ -5,6 +5,7 @@ class AirQuality {
     this.eaqi,
     this.usAqi,
     this.cnAqi,
+    this.cnAqi1h,
     this.pm25,
     this.pm10,
     this.o3,
@@ -20,6 +21,9 @@ class AirQuality {
 
   /// 数据源直接给出的中国国标 AQI（Q-01 第 0 步，和风路径）。
   final int? cnAqi;
+
+  /// 当小时国标 AQI（和风 `cn-mee-1h`，P1-3：设置里可并排显示）。
+  final int? cnAqi1h;
 
   final double? pm25;
   final double? pm10;
@@ -41,6 +45,7 @@ class AirQuality {
       eaqi: (current['european_aqi'] as num?)?.toInt(),
       usAqi: (current['us_aqi'] as num?)?.toInt(),
       cnAqi: (current['cn_aqi'] as num?)?.toInt(),
+      cnAqi1h: (current['cn_aqi_1h'] as num?)?.toInt(),
       pm25: (current['pm2_5'] as num?)?.toDouble(),
       pm10: (current['pm10'] as num?)?.toDouble(),
       o3: (current['ozone'] as num?)?.toDouble(),
@@ -59,6 +64,7 @@ class AirQuality {
       if (eaqi != null) 'european_aqi': eaqi,
       if (usAqi != null) 'us_aqi': usAqi,
       if (cnAqi != null) 'cn_aqi': cnAqi,
+      if (cnAqi1h != null) 'cn_aqi_1h': cnAqi1h,
       'pm2_5': pm25,
       'pm10': pm10,
       'ozone': o3,

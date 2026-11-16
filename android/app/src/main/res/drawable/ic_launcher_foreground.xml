@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 前景：暖阳 + 三层山脊（远/中/近）。坐标与 tool/make_icon.py 同一套 108 单位画布。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 暖阳 -->
+    <path
+        android:fillColor="#FFC55C"
+        android:pathData="M58.5,37a10.5,10.5 0 1,1 21,0a10.5,10.5 0 1,1 -21,0z" />
+    <!-- 远山 -->
+    <path
+        android:fillColor="#B0D0DC"
+        android:pathData="M2,93 L30,62 L46,77 L58,60 L106,93 Z" />
+    <!-- 中山 -->
+    <path
+        android:fillColor="#6FA9BC"
+        android:pathData="M10,96 L40,68 L54,82 L66,63 L100,96 Z" />
+    <!-- 近山 -->
+    <path
+        android:fillColor="#2F7C8C"
+        android:pathData="M18,98 L46,74 L58,86 L70,71 L96,98 Z" />
+</vector>

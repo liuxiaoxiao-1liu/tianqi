@@ -8,6 +8,7 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../data/api/qweather_config.dart';
 import '../../state/providers.dart';
+import '../screens/privacy_screen.dart';
 
 /// 数据来源：和风天气（唯一数据源），按《注明来源》条款署名。
 class DataSourceSection extends ConsumerWidget {
@@ -90,6 +91,28 @@ class PrivacySection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 隐私政策入口（P0-3）：设置页/关于页都从这里进独立页面。
+class PrivacyEntryTile extends StatelessWidget {
+  const PrivacyEntryTile({super.key, this.subtitle = UiStrings.privacyMore});
+
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: kMinTouchTarget,
+      leading: const Icon(Icons.privacy_tip_outlined),
+      title: const Text(UiStrings.privacyPolicyTitle),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+      ),
     );
   }
 }

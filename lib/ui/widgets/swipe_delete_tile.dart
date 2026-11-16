@@ -10,7 +10,11 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 
 /// 可滑动删除的列表项。
-class SwipeDeleteTile extends StatelessWidget {
+///
+/// P1-6：`onDismissed` 做幂等保护——同一个 tile 只消费一次。
+/// Dismissible 在列表重建/并发手势下可能重复回调，重复执行删除会让「5 城变 2 城」
+/// 这类数据丢失看起来像随机发生。
+class SwipeDeleteTile extends StatefulWidget {
   const SwipeDeleteTile({
     required this.itemKey,
     required this.child,
@@ -32,10 +36,23 @@ class SwipeDeleteTile extends StatelessWidget {
 
   final bool enabled;
 
+  @override
+  State<SwipeDeleteTile> createState() => _SwipeDeleteTileState();
+}
+
+class _SwipeDeleteTileState extends State<SwipeDeleteTile> {
+  bool _consumed = false;
+
+  void _dismissOnce() {
+    if (_consumed) return;
+    _consumed = true;
+    widget.onDismissed();
+  }
+
   /// 读屏用户的等价入口：滑动是手势，TalkBack 下用自定义语义动作。
   void _accessibleDelete() {
-    onConfirmDelete().then((bool confirmed) {
-      if (confirmed) onDismissed();
+    widget.onConfirmDelete().then((bool confirmed) {
+      if (confirmed) _dismissOnce();
     });
   }
 
@@ -43,13 +60,15 @@ class SwipeDeleteTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dismissible = Dismissible(
-      key: itemKey,
-      direction: enabled ? DismissDirection.endToStart : DismissDirection.none,
+      key: widget.itemKey,
+      direction: widget.enabled
+          ? DismissDirection.endToStart
+          : DismissDirection.none,
       dismissThresholds: const <DismissDirection, double>{
         DismissDirection.endToStart: kSwipeDeleteTriggerRatio,
       },
-      confirmDismiss: (DismissDirection direction) => onConfirmDelete(),
-      onDismissed: (DismissDirection direction) => onDismissed(),
+      confirmDismiss: (DismissDirection direction) => widget.onConfirmDelete(),
+      onDismissed: (DismissDirection direction) => _dismissOnce(),
       background: Container(
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsetsDirectional.only(end: UiSpacing.xl),
@@ -69,9 +88,9 @@ class SwipeDeleteTile extends StatelessWidget {
           ],
         ),
       ),
-      child: child,
+      child: widget.child,
     );
-    if (!enabled) return dismissible;
+    if (!widget.enabled) return dismissible;
     return Semantics(
       customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
         const CustomSemanticsAction(label: UiStrings.delete): _accessibleDelete,

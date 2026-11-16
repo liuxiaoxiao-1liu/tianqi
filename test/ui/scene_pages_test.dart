@@ -15,6 +15,9 @@ import 'package:tianqi/domain/models/geo_point.dart';
 import 'package:tianqi/state/providers.dart';
 import 'package:tianqi/ui/strings.dart';
 
+import 'package:tianqi/domain/models/legal_consent.dart';
+
+import '../fixtures/consent_fixture.dart';
 import '../fixtures/fake_provider.dart';
 import '../fixtures/forecast_fixture.dart';
 
@@ -47,6 +50,9 @@ class _Harness {
       ProviderScope(
         overrides: [
           keyValueStoreProvider.overrideWithValue(store),
+        consentProvider.overrideWith(
+          () => DecidedConsentNotifier(ConsentStatus.full),
+        ),
           clockProvider.overrideWithValue(clock),
           positionSourceProvider.overrideWithValue(
             FakePositionSource(position: const GeoPoint(30.294, 120.164)),

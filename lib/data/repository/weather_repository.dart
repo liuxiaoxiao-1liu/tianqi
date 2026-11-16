@@ -101,29 +101,8 @@ class WeatherRepository {
     final cached = snapshot?.forecast;
     final now = clock.now();
 
-    Future<Result<Section<ForecastData>>> fetch() async {
-      return _withRetry<Section<ForecastData>>(
-        key: 'forecast:$key',
-        capability: Capability.forecast,
-        fetch: () async {
-          final data = await provider.fetchForecast(
-            GeoPoint(loc.lat, loc.lon),
-            tz: loc.tz,
-          );
-          return Section<ForecastData>(data: data, fetchedAt: clock.now());
-        },
-        onSuccess: (section) async {
-          final base =
-              await cache.read(key) ??
-              Snapshot(
-                schemaVersion: kCacheSchemaVersion,
-                key: key,
-                location: loc,
-              );
-          await cache.write(base.copyWith(location: loc, forecast: section));
-        },
-      );
-    }
+    Future<Result<Section<ForecastData>>> fetch() =>
+        _fetchForecastSection(loc, key: key);
 
     yield* swrStream<ForecastData>(
       cached: cached,
@@ -131,6 +110,49 @@ class WeatherRepository {
       now: now,
       fetch: fetch,
       force: force,
+    );
+  }
+
+  /// 单独拉一次预报并落缓存（P1-5 城市列表批量补温度用）。
+  ///
+  /// 与 [watchForecast] 共用同一段抓取+落盘逻辑，因此节流、重试、健康度都一致；
+  /// 节流键用 `prefetch:` 前缀，避免列表预取把主屏的 5 分钟配额吃掉。
+  /// 失败只返回 false，不抛异常。
+  Future<bool> prefetchForecast(Location loc) async {
+    final key = cacheKeyFor(loc);
+    final result = await _fetchForecastSection(
+      loc,
+      key: key,
+      throttleKey: 'prefetch:$key',
+    );
+    return result.valueOrNull != null;
+  }
+
+  Future<Result<Section<ForecastData>>> _fetchForecastSection(
+    Location loc, {
+    required String key,
+    String? throttleKey,
+  }) {
+    return _withRetry<Section<ForecastData>>(
+      key: throttleKey ?? 'forecast:$key',
+      capability: Capability.forecast,
+      fetch: () async {
+        final data = await provider.fetchForecast(
+          GeoPoint(loc.lat, loc.lon),
+          tz: loc.tz,
+        );
+        return Section<ForecastData>(data: data, fetchedAt: clock.now());
+      },
+      onSuccess: (section) async {
+        final base =
+            await cache.read(key) ??
+            Snapshot(
+              schemaVersion: kCacheSchemaVersion,
+              key: key,
+              location: loc,
+            );
+        await cache.write(base.copyWith(location: loc, forecast: section));
+      },
     );
   }
 

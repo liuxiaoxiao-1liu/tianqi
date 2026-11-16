@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# P4-2 文档与代码一致性门禁。
+#
+# 2026-11-16 的教训：docs/06 的 D-16 声称「隐私文案已改成如实表述」，代码里却没改；
+# 文档里的用例数/文件数也和实际对不上。文档一旦可以「口头完成」，它就不再是验收依据。
+# 这个脚本把**容易说谎的几处**变成硬断言：任一边改了而另一边没跟上，就红。
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+fail=0
+pass=0
+
+ok() { pass=$((pass + 1)); printf '  ✓ %s\n' "$1"; }
+bad() { fail=$((fail + 1)); printf '  ✗ %s\n' "$1"; }
+
+# grep -q 的包装：文件必须存在且包含模式
+has() {
+  local file=$1 pattern=$2 message=$3
+  if [[ ! -f $file ]]; then bad "$message（文件不存在：$file）"; return; fi
+  if grep -qE -- "$pattern" "$file"; then ok "$message"; else bad "$message"; fi
+}
+
+# 断言两个数值相等：从两个文件各取一个数
+same_number() {
+  local a_file=$1 a_pat=$2 b_file=$3 b_pat=$4 message=$5
+  local a b
+  a=$(grep -oE -- "$a_pat" "$a_file" | head -1 | grep -oE '[0-9]+(\.[0-9]+)*' | tail -1)
+  b=$(grep -oE -- "$b_pat" "$b_file" | head -1 | grep -oE '[0-9]+(\.[0-9]+)*' | tail -1)
+  if [[ -n ${a:-} && ${a:-} == "${b:-}" ]]; then
+    ok "$message（$a）"
+  else
+    bad "$message（$a_file=$a vs $b_file=$b）"
+  fi
+}
+
+echo "== 1. 应用身份 =="
+has lib/ui/strings.dart "appTitle = '[^']*天气'" "应用名必须含「天气」（否则商店搜不到）"
+has android/app/build.gradle.kts 'applicationId = "com\.qinglan\.weather"' "applicationId 已定稿"
+has android/app/build.gradle.kts 'namespace = "com\.qinglan\.weather"' "namespace 与 applicationId 一致"
+has android/app/build.gradle.kts 'signingConfigs\.getByName\("release"\)' "release 使用正式签名配置"
+has android/app/src/main/AndroidManifest.xml 'android:label="晴岚天气"' "桌面应用名"
+has android/app/src/main/kotlin/com/qinglan/weather/MainActivity.kt 'package com\.qinglan\.weather' "MainActivity 包名"
+if grep -rIq --exclude-dir=build --exclude-dir=.gradle "com\.tianqi\.tianqi" android lib 2>/dev/null; then
+  bad "仍有模板包名 com.tianqi.tianqi 残留"
+else
+  ok "无模板包名残留"
+fi
+
+echo "== 2. 隐私承诺 ⇔ 实现 =="
+has android/app/src/main/AndroidManifest.xml 'android:allowBackup="false"' "manifest 关闭系统云备份"
+has lib/ui/strings.dart "privacySummary" "设置页有隐私摘要"
+if grep -q "云备份" lib/ui/strings.dart && ! grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml; then
+  bad "文案承诺「不参与云备份」但 manifest 未关 allowBackup"
+else
+  ok "「不参与云备份」与 manifest 一致"
+fi
+for kw in "加速度计" "不落盘" "48 小时" "和风天气"; do
+  if grep -q "$kw" lib/ui/privacy_policy.dart && grep -q "$kw" docs/09-隐私政策.md; then
+    ok "隐私政策两处都披露「$kw」"
+  else
+    bad "隐私政策缺少「$kw」（lib/ui/privacy_policy.dart 或 docs/09-隐私政策.md）"
+  fi
+done
+same_number lib/domain/models/legal_consent.dart "kPrivacyPolicyVersion = '[0-9.]+'" docs/09-隐私政策.md "政策版本：[0-9.]+" "App 内政策版本与发布稿一致"
+
+echo "== 3. 关键常量 =="
+same_number lib/data/api/qweather_api.dart "forecastDays = [0-9]+" lib/ui/u05_budget.dart "kMaxForecastDays = [0-9]+" "预报天数常量两处一致"
+has lib/data/api/qweather_api.dart "forecastDays = 15" "预报天数 = 15（P1-9）"
+same_number lib/domain/cache_policy/c01_cache_key.dart "kCacheSchemaVersion = [0-9]+" docs/02-接口与数据契约.md "schemaVersion: int .*当前 [0-9]+" "缓存 schema 版本与契约文档一致"
+
+echo "== 4. 依赖与合规清单 =="
+for dep in flutter_riverpod http shared_preferences timezone intl geolocator connectivity_plus material_ui sensors_plus; do
+  has docs/10-第三方依赖与SDK清单.md "\`$dep\`" "依赖清单覆盖 $dep"
+done
+has docs/10-第三方依赖与SDK清单.md "ACCESS_COARSE_LOCATION" "依赖清单写明定位权限"
+has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"
+
+echo "== 5. 测试规模与文档 =="
+actual_files=$(find test -name '*_test.dart' | wc -l | tr -d ' ')
+if grep -qE "$actual_files 个测试文件" docs/06-实现与验收.md; then
+  ok "docs/06 的测试文件数（$actual_files）与实际一致"
+else
+  bad "docs/06 的测试文件数不是 $actual_files（改了测试就同步文档）"
+fi
+
+echo
+echo "通过 $pass 项，失败 $fail 项。"
+if ((fail > 0)); then
+  echo "文档/代码一致性未通过。"
+  exit 1
+fi
+echo "文档/代码一致性通过。"

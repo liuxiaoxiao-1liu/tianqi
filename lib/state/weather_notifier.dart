@@ -140,21 +140,40 @@ class WeatherNotifier extends Notifier<WeatherState> {
   }
 
   /// 切换城市并立即加载（§3.4：有缓存立刻显示，再后台刷新）。
+  ///
+  /// 切城市是用户的显式动作，按「手动刷新」对待（预算耗尽时仍允许）。
   Future<void> loadCity(Location loc, {bool force = false}) async {
     _loadingId = loc.id;
-    await _load(loc, force: force);
+    await _load(loc, force: force, manual: true);
   }
 
-  /// 下拉刷新 / 重试。
-  Future<void> refresh({bool force = true}) async {
+  /// 刷新。`manual: true` 表示用户显式触发（下拉/重试），预算耗尽时仍允许。
+  Future<void> refresh({bool force = true, bool manual = false}) async {
     final loc = state.location ?? ref.read(cityListProvider).current;
     if (loc == null) return;
-    await _load(loc, force: force);
+    await _load(loc, force: force, manual: manual);
   }
 
-  Future<void> retry() => refresh(force: true);
+  Future<void> retry() => refresh(force: true, manual: true);
 
-  Future<void> _load(Location loc, {required bool force}) async {
+  Future<void> _load(
+    Location loc, {
+    required bool force,
+    bool manual = false,
+  }) async {
+    // P1-2 / P4-7：S-04 真正接线——预算耗尽后只接受手动刷新，自动刷新直接跳过网络。
+    final cost = ref.read(costProvider.notifier).evaluate(manual: manual);
+    if (cost.blocksAutomatic && !manual) {
+      state = state.copyWith(
+        page: state.page,
+        error: const AppError(
+          kind: ErrorKind.rateLimited,
+          message: 'cost_degrade_to_cache',
+        ),
+      );
+      return;
+    }
+
     final token = ++_loadToken;
     final repo = ref.read(repositoryProvider);
     final clock = ref.read(clockProvider);
@@ -278,6 +297,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
       clockNow: clock.now(),
       snapshot: snapshot,
     );
+    // 一轮请求结束：用最新计数重新评估成本（驱动调度器降频与提示）。
+    ref.read(costProvider.notifier).evaluate();
   }
 
   Future<_Collected<T>> _collect<T>(Stream<SwrEvent<T>> stream) async {

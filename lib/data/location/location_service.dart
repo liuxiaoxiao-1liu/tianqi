@@ -15,11 +15,15 @@ class LocationResolution {
     required this.step,
     this.needManualPick = false,
     this.usedSteps = const [],
+    this.permissionDenied = false,
   });
 
   final Location? location;
   final LocationStep step;
   final bool needManualPick;
+
+  /// 用户拒绝了定位权限（P2-7：UI 据此给出「去设置」引导）。
+  final bool permissionDenied;
 
   /// 走过的层（每层失败静默降级，只记录 counter）。
   final List<LocationStep> usedSteps;
@@ -117,13 +121,16 @@ class LocationService {
   Future<LocationResolution> resolve({
     Location? lastViewedCity,
     Location? defaultCity,
+    bool skipGps = false,
   }) async {
     final used = <LocationStep>[];
+    var permissionDenied = false;
 
-    // ---- 1. GPS ----
-    final serviceEnabled = await source.isServiceEnabled();
+    // ---- 1. GPS（skipGps：用户选了「仅浏览，不使用定位」→ 连权限都不申请）----
+    final serviceEnabled = !skipGps && await source.isServiceEnabled();
     if (serviceEnabled) {
       final granted = await source.ensurePermission();
+      if (!granted) permissionDenied = true;
       if (granted) {
         final point = await source.currentPosition(timeout: gpsTimeout);
         if (point != null) {
@@ -165,6 +172,7 @@ class LocationService {
         ),
         step: LocationStep.lastKnown,
         usedSteps: used,
+        permissionDenied: permissionDenied,
       );
     }
     used.add(LocationStep.lastKnown);
@@ -176,6 +184,7 @@ class LocationService {
         location: lastViewedCity,
         step: LocationStep.lastCity,
         usedSteps: used,
+        permissionDenied: permissionDenied,
       );
     }
     used.add(LocationStep.lastCity);

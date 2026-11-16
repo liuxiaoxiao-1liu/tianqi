@@ -1,0 +1,11 @@
+# P0-7 转发层部署配置（Cloudflare Workers）。
+# 密钥不要写在这里：用 `wrangler secret put QWEATHER_HOST` / `QWEATHER_KEY`。
+name = "qinglan-weather"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# 可选：按 IP 限频的 KV。创建后把 id 填进来：
+#   wrangler kv namespace create RATE_LIMIT
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT"
+# id = "<your-kv-namespace-id>"

@@ -1,0 +1,42 @@
+# P4-3 远端门禁：analyze + 层次检测 + 单测 + 文档一致性，PR 必过。
+#
+# 说明：本项目只有一个数据源（和风天气），构建发布包需要 QWEATHER_HOST/KEY。
+# CI 不注入真实 Key：只跑「不联网」的质量门禁，release 构建在发版机器上做。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.0
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: 依赖层次检测（E-08）
+        run: |
+          dart run tool/layer_check.dart
+          dart run tool/layer_check.dart --self-test
+
+      - name: 静态分析（零告警）
+        run: flutter analyze
+
+      - name: 单元/Widget 测试
+        run: flutter test
+
+      - name: 文档与代码一致性（P4-2）
+        run: bash scripts/check_docs.sh
+
+      - name: 构建 APK（不注入 Key，仅验证可编译）
+        run: flutter build apk --debug

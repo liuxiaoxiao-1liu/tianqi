@@ -15,6 +15,9 @@ abstract class PositionSource {
 
   /// 平台定位服务是否开启。
   Future<bool> isServiceEnabled();
+
+  /// 打开本应用的系统设置页（P2-7：拒绝权限后的引导路径）。
+  Future<bool> openAppSettings();
 }
 
 /// geolocator 实现（官方维护，权限 API 完整）。
@@ -26,6 +29,9 @@ class GeolocatorPositionSource implements PositionSource {
 
   @override
   Future<bool> isServiceEnabled() => Geolocator.isLocationServiceEnabled();
+
+  @override
+  Future<bool> openAppSettings() => Geolocator.openAppSettings();
 
   @override
   Future<bool> ensurePermission() async {
@@ -83,6 +89,14 @@ class FakePositionSource implements PositionSource {
 
   @override
   Future<bool> isServiceEnabled() async => serviceEnabled;
+
+  @override
+  Future<bool> openAppSettings() async {
+    openSettingsCalls++;
+    return true;
+  }
+
+  int openSettingsCalls = 0;
 
   @override
   Future<bool> ensurePermission() async => permissionGranted;

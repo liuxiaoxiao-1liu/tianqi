@@ -1,4 +1,4 @@
-package com.tianqi.tianqi
+package com.qinglan.weather
 
 import io.flutter.embedding.android.FlutterActivity
 

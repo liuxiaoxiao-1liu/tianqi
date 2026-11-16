@@ -1,0 +1,38 @@
+# 项目长期记忆（天气 App）
+
+## 构建与测试（本机环境相关，会让命令直接失败）
+
+- **跑 `flutter test` 必须先改临时目录**：本机 `/tmp` 是 10MB tmpfs，默认会在编译阶段报
+  `FileSystemException: writeFrom failed ... output.dill: No space left on device` 然后崩（看起来像编译器 bug，
+  实际是磁盘满）。
+
+- **还必须临时停掉 HTTP 代理**：本机 `http_proxy=http://127.0.0.1:42703`，`flutter_tester` 与测试宿主之间
+  走本地 WebSocket，会被代理劫持，报
+  `Unable to connect to flutter_tester process: WebSocketException: Invalid WebSocket upgrade request`。
+  这个报错完全看不出是代理问题，容易误判成测试代码坏了。
+
+- 能跑通的完整命令（记这一条就够）：
+
+  ```bash
+  source scripts/env.sh
+  export TMPDIR=/home/maotouying/.cache/flutter-tmp
+  unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+  export no_proxy=localhost,127.0.0.1
+  flutter test            # 单跑某文件：flutter test test/xxx_test.dart
+  ```
+
+- `flutter analyze` 两个坑都不受影响（不写大临时文件、不起 tester 进程），可以放心频繁跑。
+- Flutter 会提示「running flutter as root」，可忽略，功能正常。
+
+## 并发编辑约定
+
+- 这个仓库有时会有**多个会话/多人同时改**（2026-11-16 晚就出现过：一边在改隐私文案，另一边在接线
+  S-04 成本守门 + 首启同意页）。动手前先看 `git status` 和文件 mtime；
+  发现某文件几分钟内被改过，就不要动它，先读、后报，避免互相覆盖。
+
+## 隐私相关（改动前必读）
+
+- 隐私文案是**跨文件承诺**：`lib/ui/strings.dart`（摘要）、`lib/ui/privacy_policy.dart`（正文）、
+  `AndroidManifest.xml`（`allowBackup`）三处必须一致，`test/ui/legal_sections_test.dart` 有断言守着。
+- 实现事实：`Snapshot.toCacheJson()` 写入含 lat/lon 的 `location`；`LocationService` 另存
+  `location:lastKnown` 48h；加速度计只做视差、不落盘；坐标会发给和风接口（查天气必需，政策页已披露）。

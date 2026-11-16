@@ -7,6 +7,7 @@ import '../theme/tokens.dart';
 import '../../data/settings/settings_store.dart';
 import '../../domain/format/t06_format.dart';
 import '../../domain/models/snapshot.dart';
+import '../../state/city_notifier.dart';
 import '../../state/providers.dart';
 import 'page_card.dart';
 
@@ -36,6 +37,7 @@ class CityCard extends ConsumerStatefulWidget {
 
 class _CityCardState extends ConsumerState<CityCard> {
   Future<Snapshot?>? _snapshot;
+  int _revision = -1;
 
   @override
   void initState() {
@@ -57,6 +59,15 @@ class _CityCardState extends ConsumerState<CityCard> {
 
   @override
   Widget build(BuildContext context) {
+    // P1-5：列表页批量预取完成后（tempRevision 自增）重读缓存，温度从「—」变成实测值。
+    final revision = ref.watch(
+      cityListProvider.select((CityListState s) => s.tempRevision),
+    );
+    if (revision != _revision) {
+      _revision = revision;
+      _load();
+    }
+
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final units = ref.watch(settingsProvider).units;

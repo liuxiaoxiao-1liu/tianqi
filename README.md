@@ -1,8 +1,13 @@
-# 天气（tianqi）
+# 晴岚天气（tianqi）
 
-按 `docs/` 下 5 份设计文档（v1.0；v1.1 只增补写实场景层，算法编号未变）实现的 Android 天气 App：**71 条算法 + 9 条数据源路由算法**，Flutter 3.50 / Dart 3.14，本地优先、无账号、无遥测。
+按 `docs/` 下设计文档实现的 Android 天气 App：**67 条在用算法**（另有 S-01/S-03/S-05/S-08 四条单源下无调用者的路由算法已按 P4-1 移除，算法说明留档在 `docs/05`），Flutter 3.50 / Dart 3.14，本地优先、无账号、无广告、无遥测。
 
-**状态（2026-11-16）**：个人自用版已完成（M0–M5，版本 1.1.0+2），真机验收通过；上架项未做（release 签名、隐私政策页、帧率/TalkBack 实测），已知限制见 [06 §6](docs/06-实现与验收.md)。
+**状态（2026-11-16）**：版本 1.2.0+3。上架阻断项已落地——正式签名（自有证书）、包名
+`com.qinglan.weather`、应用更名「晴岚天气」+ 自有图标、首启隐私同意与独立隐私政策页、
+关闭系统云备份、依赖合规清单、API Key 转发层（代码与部署模板就绪）；P1 的 7 个功能缺陷
+（停刷/死开关/定位城市名/列表温度/数据丢失加固/15 天）已修并有验收测试。
+逐项状态见 [07 执行结果](docs/07-发布待办清单.md)；仍未做的是需要外部账号/真机或属于新功能的部分
+（备案与商用授权、推送/通知/小组件/分享、帧率与 TalkBack 实测）。
 
 **v1.1 新增：写实场景背景**——主屏背景是 6 个天气章节 × 昼夜的实拍感整图 + 雨/雪/雾/雷叠加层，
 章节与浓度由已采集数据驱动（降水量、湿度、风向、昼夜）；前景明暗由素材「顶部文字区」的平均色算对比度
@@ -47,9 +52,18 @@ flutter run                # 需要已连接的 Android 设备
 质量门禁（对应设计文档 §8.4）：
 
 ```bash
-scripts/check.sh           # E-08 依赖层次检测 + dart analyze 零告警 + flutter test
+scripts/check.sh           # E-08 层次检测 + 文档一致性 + analyze 零告警 + flutter test
 scripts/build_release.sh   # release APK，按 ABI 拆分（E-01），自动读取 tool/qweather.env
 ```
+
+发布构建（P0-7：Key 不进 APK，需先按 [docs/11](docs/11-API转发层.md) 部署转发层）：
+
+```bash
+cp tool/qweather.env.example tool/qweather.env     # 填 QWEATHER_HOST
+QWEATHER_PROXY=https://<你的-worker>.workers.dev scripts/build_release.sh
+```
+
+签名凭据放 `android/key.properties`（不入库）；缺失时 release 会回落到 debug 签名并告警。
 
 ## 素材管线（写实背景）
 

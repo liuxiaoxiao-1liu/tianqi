@@ -17,9 +17,21 @@ class QWeatherConfig {
   static const String host = String.fromEnvironment('QWEATHER_HOST');
 
   /// API KEY 凭据（和风控制台-项目管理创建）。
+  ///
+  /// **发布包不应带这个值**：它会被编译进 `libapp.so`，`strings` 即可提取。
+  /// 正式发布请改用 [proxyBase]（P0-7 转发层），由服务端持有 Key。
   static const String apiKey = String.fromEnvironment('QWEATHER_KEY');
 
-  static bool get isConfigured => host.isNotEmpty && apiKey.isNotEmpty;
+  /// 转发层基地址（P0-7），形如 `https://qinglan-weather.workers.dev`。
+  ///
+  /// 非空时 App 不再携带 API KEY，改为请求这个地址，由转发层注入凭据并按设备限频。
+  /// 空串 = 直连和风（仅限本地开发/自用）。
+  static const String proxyBase = String.fromEnvironment('QWEATHER_PROXY');
+
+  static bool get usesProxy => proxyBase.isNotEmpty;
+
+  static bool get isConfigured =>
+      host.isNotEmpty && (apiKey.isNotEmpty || usesProxy);
 
   /// 用于设置页/关于页的署名（和风要求注明来源）。
   static const String attribution =

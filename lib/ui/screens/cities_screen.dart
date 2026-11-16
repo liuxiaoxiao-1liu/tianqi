@@ -15,11 +15,25 @@ import '../widgets/scene_page_scaffold.dart';
 import '../widgets/swipe_delete_tile.dart';
 
 /// 城市管理页。
-class CitiesScreen extends ConsumerWidget {
+class CitiesScreen extends ConsumerStatefulWidget {
   const CitiesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CitiesScreen> createState() => _CitiesScreenState();
+}
+
+class _CitiesScreenState extends ConsumerState<CitiesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // P1-5：进页先补没有缓存的城市温度（并发 ≤3、走预算、不阻塞首帧）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(cityListProvider.notifier).prefetchMissingTemps();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final cityState = ref.watch(cityListProvider);
 
     return ScenePageScaffold(

@@ -115,6 +115,7 @@ class AqiView {
     required this.isWindowShort,
     this.primaryLabel,
     this.items = const [],
+    this.realtime,
   });
 
   final String value;
@@ -130,6 +131,24 @@ class AqiView {
 
   final String? primaryLabel;
   final List<AqiItemView> items;
+
+  /// 设置打开「并排显示实时 AQI 口径」且数据源给了 1 小时值时才非空（P1-3）。
+  final AqiRealtimeView? realtime;
+}
+
+/// 实时（当小时）AQI 的次口径。
+class AqiRealtimeView {
+  const AqiRealtimeView({
+    required this.value,
+    required this.bandLabel,
+    required this.colorKey,
+    required this.windowLabel,
+  });
+
+  final String value;
+  final String bandLabel;
+  final String colorKey;
+  final String windowLabel;
 }
 
 /// 预警条渲染数据。
@@ -139,12 +158,28 @@ class AlertView {
     required this.severity,
     required this.colorKey,
     required this.source,
+    this.description = '',
+    this.endAt = 0,
+    this.issuedAt,
+    this.eventCode = '',
   });
 
   final String title;
   final AlertSeverity severity;
   final String colorKey;
   final String source;
+
+  /// 官方发布的全文与防御指引（P3-7：预警详情页）。
+  final String description;
+
+  /// 失效时刻（epoch 秒），0 表示未知。
+  final int endAt;
+
+  /// 发布时间（epoch 秒），null 表示未知。
+  final int? issuedAt;
+
+  /// 预警事件码（和风 eventType.code）。
+  final String eventCode;
 }
 
 /// 主屏的一次性渲染数据（**渲染前算好**，UI 不自己算派生值）。

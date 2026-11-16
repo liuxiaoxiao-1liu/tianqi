@@ -3,24 +3,49 @@ import '../../core/clock.dart';
 /// E-04 流量与配额预算（单设备侧节流）。
 ///
 /// 设计文档 §5.1 / 契约 §9：
-/// - 日请求数/设备 ≤ 100；
+/// - 日请求数/设备 ≤ 100（**这是下限保护，不是固定值**，见 [configureForInterval]）；
 /// - 手动刷新 ≤ 10 次/分钟；
 /// - S-04：5 分钟内同 key 请求 > 3 次 → 本地节流。
+///
+/// P1-1 修正：固定 100 次/天与「每轮 4 个分区 × 15 分钟档」直接冲突——
+/// 96 轮 × 4 分区 = 384 次，6.25 小时就会把日额度烧完，之后整个下午静默停刷。
+/// 现在日上限由「刷新间隔 × 分区数 + 手动余量」推导，15 分钟档连续挂 24h 不再触发
+/// `local_throttle`；经济下界仍是 100 次/天（防止把间隔调得极短时失控）。
 class RequestBudget {
   RequestBudget({
     required this.clock,
     this.maxPerMinute = 10,
     this.maxPerDay = 100,
+    this.sectionsPerCycle = 4,
   });
 
   final Clock clock;
   final int maxPerMinute;
-  final int maxPerDay;
+
+  /// 每轮刷新实际发出的分区请求数（forecast / aqi / minutely / alerts）。
+  final int sectionsPerCycle;
+
+  /// 手动刷新、切城市、启动突发的余量（次/天）。
+  static const int manualReserve = 40;
+
+  /// 日上限：由 [configureForInterval] 推导，构造时给默认值便于测试。
+  int maxPerDay;
 
   final List<int> _globalTimestamps = [];
   final Map<String, List<int>> _keyTimestamps = {};
   int _dayStart = -1;
   int _dayCount = 0;
+
+  int _monthKey = -1;
+  int _monthCount = 0;
+
+  /// 按刷新间隔推导日上限（P1-1）：一轮 = [sectionsPerCycle] 个分区请求。
+  void configureForInterval(int minutes) {
+    final interval = minutes <= 0 ? 15 : minutes;
+    final cyclesPerDay = (1440 / interval).ceil();
+    final derived = cyclesPerDay * sectionsPerCycle + manualReserve;
+    maxPerDay = derived < 100 ? 100 : derived;
+  }
 
   bool get isDailyBudgetExhausted => _dayCount >= maxPerDay;
 
@@ -54,18 +79,31 @@ class RequestBudget {
   void record(String key) {
     final now = clock.now();
     _rollDay(now);
+    _rollMonth(now);
     _dayCount++;
+    _monthCount++;
     _globalTimestamps.add(now);
     (_keyTimestamps[key] ??= []).add(now);
   }
 
   int get todayCount => _dayCount;
 
+  /// 本月累计请求数（S-04 成本估算的唯一输入）。
+  int get monthCount => _monthCount;
+
   void _rollDay(int now) {
     final dayStart = (now ~/ 86400) * 86400;
     if (_dayStart != dayStart) {
       _dayStart = dayStart;
       _dayCount = 0;
+    }
+  }
+
+  void _rollMonth(int now) {
+    final month = (now ~/ 86400) ~/ 28;
+    if (_monthKey != month) {
+      _monthKey = month;
+      _monthCount = 0;
     }
   }
 }

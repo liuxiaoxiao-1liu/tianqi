@@ -79,7 +79,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
   }
 
   Future<void> _refresh() async {
-    await ref.read(weatherNotifierProvider.notifier).refresh(force: true);
+    // manual：预算耗尽后仍允许用户显式刷新一次（S-04 的 DEGRADE 档语义）。
+    await ref
+        .read(weatherNotifierProvider.notifier)
+        .refresh(force: true, manual: true);
   }
 
   Future<void> _retry() async {
@@ -305,6 +308,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
           ),
           sliver: SliverToBoxAdapter(
             child: RetryBanner(foreground: foreground, onRetry: _retry),
+          ),
+        ),
+      );
+    }
+
+    // P1-2：预算降频提示（不弹窗，只在页头说一句）。
+    final cost = ref.watch(costProvider);
+    final costNotice = cost.notice;
+    if (costNotice != null) {
+      slivers.add(
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            UiSpacing.lg,
+            0,
+            UiSpacing.lg,
+            UiSpacing.sm,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: _NoticeBar(
+              foreground: foreground,
+              icon: Icons.savings_outlined,
+              text: costNotice,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // P2-7：拒绝定位后给出「去设置」路径，而不是只留一句提示。
+    if (cityState.locationPermissionDenied) {
+      slivers.add(
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            UiSpacing.lg,
+            0,
+            UiSpacing.lg,
+            UiSpacing.sm,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: _PermissionDeniedBar(
+              foreground: foreground,
+              onOpenSettings: () async {
+                await ref.read(positionSourceProvider).openAppSettings();
+                ref
+                    .read(cityListProvider.notifier)
+                    .dismissLocationDenied();
+              },
+              onDismiss: () =>
+                  ref.read(cityListProvider.notifier).dismissLocationDenied(),
+            ),
           ),
         ),
       );
@@ -688,6 +741,97 @@ class _AddCityHintBar extends StatelessWidget {
           TextButton(
             onPressed: onSearch,
             child: const Text(UiStrings.goSearch),
+          ),
+          IconButton(
+            tooltip: UiStrings.close,
+            icon: const Icon(Icons.close, size: 18),
+            color: foreground.secondary,
+            onPressed: onDismiss,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// 一行小提示（成本降频等），不喧宾夺主。
+class _NoticeBar extends StatelessWidget {
+  const _NoticeBar({
+    required this.foreground,
+    required this.icon,
+    required this.text,
+  });
+
+  final UiForeground foreground;
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      foreground: foreground,
+      padding: const EdgeInsets.symmetric(
+        horizontal: UiSpacing.md,
+        vertical: UiSpacing.sm,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 18, color: foreground.primary),
+          const SizedBox(width: UiSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: foreground.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 定位被拒后的引导条（P2-7）。
+class _PermissionDeniedBar extends StatelessWidget {
+  const _PermissionDeniedBar({
+    required this.foreground,
+    required this.onOpenSettings,
+    required this.onDismiss,
+  });
+
+  final UiForeground foreground;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      foreground: foreground,
+      padding: const EdgeInsets.symmetric(
+        horizontal: UiSpacing.md,
+        vertical: UiSpacing.xs,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.location_off_outlined,
+            size: 18,
+            color: foreground.primary,
+          ),
+          const SizedBox(width: UiSpacing.sm),
+          Expanded(
+            child: Text(
+              UiStrings.locationDeniedBody,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: foreground.primary),
+            ),
+          ),
+          TextButton(
+            onPressed: onOpenSettings,
+            child: const Text(UiStrings.openSettings),
           ),
           IconButton(
             tooltip: UiStrings.close,

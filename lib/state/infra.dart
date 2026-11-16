@@ -30,7 +30,11 @@ class ProviderFactory {
   /// 本项目**只有一个数据源**（和风），未配置时返回 null → provider 统一报
   /// `ErrorKind.configMissing`，UI 提示「数据源未配置」，不再有第二条兜底链路。
   QWeatherApi? qweatherApi() => QWeatherConfig.isConfigured
-      ? QWeatherApi(host: QWeatherConfig.host, apiKey: QWeatherConfig.apiKey)
+      ? QWeatherApi(
+          host: QWeatherConfig.host,
+          apiKey: QWeatherConfig.apiKey,
+          proxyBase: QWeatherConfig.usesProxy ? QWeatherConfig.proxyBase : null,
+        )
       : null;
 
   ProviderHealthTracker health() => ProviderHealthTracker();

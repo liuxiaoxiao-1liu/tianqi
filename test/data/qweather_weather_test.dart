@@ -190,7 +190,7 @@ void main() {
 
     test('小时/天数参数', () {
       expect(api.hourlyUri(kPoint).queryParameters['hours'], '24');
-      expect(api.dailyUri(kPoint).queryParameters['days'], '7');
+      expect(api.dailyUri(kPoint).queryParameters['days'], '15');
     });
 
     test('分钟级只有 v7，且 location 是 经度,纬度', () {

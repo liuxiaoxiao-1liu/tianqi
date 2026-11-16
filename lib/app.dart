@@ -4,11 +4,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'domain/models/settings.dart';
+import 'state/cost_notifier.dart';
 import 'state/providers.dart';
 import 'state/scheduler.dart';
 import 'ui/layout/u06_text_scale.dart';
 import 'ui/material.dart';
 import 'ui/navigation/app_route_observer.dart';
+import 'ui/screens/consent_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/strings.dart';
 import 'ui/theme/tokens.dart';
@@ -29,10 +31,13 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final interval = ref.read(settingsProvider).refreshIntervalMinutes;
+    // P1-1：日预算上限必须跟着刷新间隔走，否则 15 分钟档半天就把额度烧完。
+    ref.read(repositoryProvider).budget.configureForInterval(interval);
     _scheduler = RefreshScheduler(
       refresh: ({bool force = true}) =>
           ref.read(weatherNotifierProvider.notifier).refresh(force: force),
-      intervalMinutes: ref.read(settingsProvider).refreshIntervalMinutes,
+      intervalMinutes: interval,
     );
     _scheduler.start();
   }
@@ -80,7 +85,21 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
       AppSettings next,
     ) {
       if (previous?.refreshIntervalMinutes != next.refreshIntervalMinutes) {
+        ref
+            .read(repositoryProvider)
+            .budget
+            .configureForInterval(next.refreshIntervalMinutes);
         _scheduler.setIntervalMinutes(next.refreshIntervalMinutes);
+      }
+    });
+
+    // S-04 结论变化 → 自动刷新间隔跟着变（预算越紧，刷得越省）。
+    ref.listen<CostState>(costProvider, (
+      CostState? previous,
+      CostState next,
+    ) {
+      if (previous?.intervalMultiplier != next.intervalMultiplier) {
+        _scheduler.setCostFactor(next.intervalMultiplier);
       }
     });
 
@@ -95,7 +114,7 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
             maxScaleFactor: TextScalePolicy.maxScale,
             child: child ?? const SizedBox.shrink(),
           ),
-      home: const HomeScreen(),
+      home: const ConsentGate(),
     );
   }
 
@@ -103,6 +122,49 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
     return ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: kSeedColor),
       scaffoldBackgroundColor: const Color(0xFFF7F9FC),
+    );
+  }
+}
+
+
+/// 首启隐私门（P0-4）：未做选择前不构建主屏，因此不会先发定位/网络请求。
+/// 选择结果由 [consentProvider] 持久化，政策版本变化会重新征求同意。
+class ConsentGate extends ConsumerWidget {
+  const ConsentGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final consent = ref.watch(consentProvider);
+    if (!consent.isLoaded) return const _LaunchPlaceholder();
+    if (!consent.isDecided) return const ConsentScreen();
+    return const HomeScreen();
+  }
+}
+
+/// 读取本地同意状态的那一瞬间（通常 <1 帧）：给一个安静的启动占位，
+/// 避免先闪一下主屏骨架再弹同意页。
+class _LaunchPlaceholder extends StatelessWidget {
+  const _LaunchPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.cloud_outlined,
+              size: 48,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(UiStrings.appTitle, style: theme.textTheme.titleMedium),
+          ],
+        ),
+      ),
     );
   }
 }

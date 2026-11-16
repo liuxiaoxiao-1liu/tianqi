@@ -37,8 +37,56 @@ class CityStore {
   static const String _citiesKey = 'cities';
   static const String _currentKey = 'cities:current';
 
-  Future<List<LocationRecord>> read() async {
-    final raw = await store.getString(_citiesKey);
+  /// P1-6：写前快照（上一次的完整列表），用于主键被写坏时恢复。
+  static const String _backupKey = 'cities:backup';
+
+  /// P1-6：变更日志（只在本地，便于事后定位「5 城变 2 城」）。
+  static const String _changeLogKey = 'cities:changeLog';
+  static const int _changeLogLimit = 30;
+
+  Future<List<LocationRecord>> read() async => _decode(await store.getString(_citiesKey));
+
+  /// 读取列表；主键为空/损坏时回退到备份并把它写回主键。
+  ///
+  /// 数据丢失类问题不能靠「没复现」结案：只要主键丢了而备份还在，
+  /// 这里就能把列表恢复回来，并且变更日志里能查到是哪一步写空的。
+  Future<List<LocationRecord>> readRecovering() async {
+    final primary = await read();
+    if (primary.isNotEmpty) return primary;
+    final backup = await readBackup();
+    if (backup.isEmpty) return const [];
+    await write(backup);
+    await appendChangeLog('recover ${backup.length} from backup');
+    return backup;
+  }
+
+  Future<List<LocationRecord>> readBackup() async =>
+      _decode(await store.getString(_backupKey));
+
+  Future<void> writeBackup(List<LocationRecord> records) =>
+      store.setString(_backupKey, jsonEncode(records.map((r) => r.toJson()).toList()));
+
+  Future<List<String>> readChangeLog() async {
+    final raw = await store.getString(_changeLogKey);
+    if (raw == null) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded.map((e) => e.toString()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> appendChangeLog(String entry) async {
+    final log = [...await readChangeLog(), entry];
+    final trimmed = log.length > _changeLogLimit
+        ? log.sublist(log.length - _changeLogLimit)
+        : log;
+    await store.setString(_changeLogKey, jsonEncode(trimmed));
+  }
+
+  List<LocationRecord> _decode(String? raw) {
     if (raw == null) return const [];
     try {
       final decoded = jsonDecode(raw);

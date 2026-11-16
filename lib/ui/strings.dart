@@ -2,7 +2,7 @@
 // W-03 已提供天气 labelKey，但 ViewData 直接给中文，这里只收「界面自己的文案」。
 abstract final class UiStrings {
   // 通用
-  static const String appTitle = '天气';
+  static const String appTitle = '晴岚天气';
   static const String retry = '重试';
   static const String refresh = '刷新';
   static const String close = '关闭';
@@ -20,7 +20,9 @@ abstract final class UiStrings {
   static const String staleData = '上次数据';
   static const String forecastMissing = '预报缺段';
   static const String hourlyTitle = '逐小时';
-  static const String dailyTitle = '未来 7 天';
+
+  /// 天数由数据决定（P1-9：7 天 → 15 天，文案不能写死）。
+  static String dailyTitle(int days) => '未来 $days 天';
   static const String dailyProbability = '降水概率';
   static const String dailyUv = '紫外线';
   static const String dailyWind = '最大风速';
@@ -31,6 +33,8 @@ abstract final class UiStrings {
   static const String aqiWindowShort = '24 小时窗口不足';
   static const String aqiOfficial = '官方国标口径';
   static const String aqiSelfComputed = '按 24 小时均值自算';
+  static const String aqiRealtimeLabel = '实时 1 小时';
+  static const String aqiRealtimeHint = '当小时国标口径，仅作参考';
   static const String primaryPollutant = '首要污染物';
   static const String aqiShowPollutants = '查看污染物';
   static const String aqiHidePollutants = '收起污染物';
@@ -42,6 +46,14 @@ abstract final class UiStrings {
   static const String fewerMetrics = '收起次要指标';
   static const String alertOverflowSuffix = '条更多预警';
   static const String alertSourcePrefix = '发布';
+  static const String alertDetailTitle = '预警详情';
+  static const String alertIssuedAt = '发布时间';
+  static const String alertEffectiveUntil = '有效期至';
+  static const String alertEventCode = '预警类型';
+  static const String alertContent = '预警内容';
+  static const String alertNoContent = '数据源未提供预警正文，请以官方发布为准。';
+  static const String alertForwardNote =
+      '以上为气象部门官方发布内容的转发，仅作信息展示；请以当地气象台最新发布为准。';
   static const String retryBanner = '刷新失败，正在显示旧数据';
   static const String skeletonHint = '先看骨架，数据马上到';
   static const String refreshing = '正在更新';
@@ -50,6 +62,7 @@ abstract final class UiStrings {
   static const String citiesEntrySemantics = '城市列表';
   static const String copyLinkSuccess = '已复制链接';
   static const String viewingNow = '当前查看';
+  static const String costNoticePrefix = '数据预算提示';
 
   // 致命错误页
   static const String fatalTitle = '暂时拿不到天气';
@@ -69,6 +82,7 @@ abstract final class UiStrings {
   static const String deleteCityBody = '删除后该城市的缓存数据也会被移除，可以重新搜索添加。';
   static const String cannotDeleteCurrent = '当前位置不可删除';
   static const String reorderHint = '长按拖动排序';
+  static const String cityLimitReached = '最多添加 20 个城市，先删掉一个再添加。';
 
   // 搜索
   static const String searchTitle = '搜索城市';
@@ -91,7 +105,9 @@ abstract final class UiStrings {
   static const String refreshIntervalHint = '回到前台时，超过 10 分钟才会自动刷新。';
   static const String budgetSection = '数据预算';
   static const String monthlyBudget = '月度数据预算';
-  static const String monthlyBudgetHint = '0 元表示只使用免费额度。';
+  static const String monthlyBudgetHint = '0 元表示只使用免费额度；预算越紧，自动刷新越省。';
+  static const String budgetThrottled = '为控制成本，刷新频率已自动降低。';
+  static const String budgetExhausted = '已达到本月预算，仅手动刷新会更新数据。';
   static const String motionSection = '显示与动效';
   static const String reduceMotion = '减少动效';
   static const String reduceMotionHint = '关闭列表错峰动画与数值过渡。';
@@ -99,12 +115,23 @@ abstract final class UiStrings {
   static const String sceneBackgroundHint =
       '关闭后使用天气渐变背景，更省电（雨/雪/雾/雷场景会逐帧动画）。';
   static const String realtimeAqi = '并排显示实时 AQI 口径';
-  static const String realtimeAqiHint = '默认使用 24 小时均值（国标口径）。';
+  static const String realtimeAqiHint = '默认使用 24 小时均值（国标口径）；打开后多显示一行 1 小时值。';
   static const String aboutSection = '关于';
   static const String aboutEntry = '关于天气与数据来源';
   static const String version = '版本';
-  static const String appVersion = '1.1.0';
+  static const String appVersion = '1.2.0';
   static const String algorithmVersion = '算法索引 v1.0（71 条）';
+  static const String changelogTitle = '更新日志';
+  static const String licensesTitle = '开源许可';
+  static const String licensesSubtitle = '本应用使用的开源组件与许可证';
+  static const String feedbackTitle = '反馈与建议';
+  static const String feedbackSubtitle = '通过应用商店页留言，或发邮件给我们';
+  static const String feedbackCopied = '反馈邮箱已复制';
+  static const String feedbackNoEmail =
+      '当前构建未内置反馈邮箱，请通过应用商店页的「联系开发者」留言。';
+
+  /// 反馈邮箱。留空时「反馈与建议」会提示走商店留言（发布前建议填写）。
+  static const String feedbackEmail = '';
 
   // 数据来源 / 合规（§5.3）
   static const String dataSourceSection = '数据来源';
@@ -116,24 +143,68 @@ abstract final class UiStrings {
       '未配置 QWEATHER_HOST / QWEATHER_KEY，当前构建无法获取数据。';
   static const String privacySection = '隐私说明';
 
+  /// 设置页/关于页的隐私摘要。正文在 privacy_policy.dart（独立隐私政策页复用同一份内容）。
+  static const String privacySummary =
+      '不收集账号、设备标识、位置历史与使用行为，也不做任何统计上报。\n'
+      '坐标随天气缓存保存在本机（缓存键与离线展示需要），并另存「上次位置」最长 48 小时；'
+      '两者都不上传、也不参与系统云备份。';
+  static const String privacyMore = '查看完整隐私政策';
+
   /// 隐私文案必须与实现逐条对应（2026-11-16 校正，见 设计文档 §5.3 / 06 D-16）：
   /// 坐标确实落盘——`Snapshot.toCacheJson()` 写入 `location.toJson()`（缓存键与离线展示需要），
   /// `LocationService` 另存 `location:lastKnown` 48h；两者都只在本机应用目录、不上报。
-  /// 改动实现（例如缓存去掉 lat/lon）必须同步改这段文案，`test/ui/privacy_copy_test.dart` 会拦住回退。
-  static const String privacyBody =
-      '不收集账号、设备标识、位置历史与使用行为，也不做任何统计上报。\n'
-      '定位只用于请求天气：坐标随天气缓存保存在本机（缓存键与离线展示需要），'
-      '并另存「上次位置」最长 48 小时，便于下次快速恢复。\n'
-      '加速度计只用于背景视差，读数不落盘、不出设备；关闭写实背景后即停止读取。\n'
-      '所有缓存与设置都只在本机，App 不向自己的服务器上传任何内容。';
+  /// 改动实现（例如缓存去掉 lat/lon）必须同步改这段文案，`test/ui/legal_sections_test.dart` 会拦住回退。
+  static const String privacyBody = privacySummary;
   static const String permissionNote = '仅申请网络与可选的位置权限；不给定位权限也能手动添加城市。';
+
+  // 首启隐私同意（P0-4）
+  static const String consentTitle = '欢迎使用晴岚天气';
+  static const String consentIntro =
+      '这是一款本地优先的天气 App：没有账号、没有广告、没有统计 SDK，天气数据来自和风天气。';
+  static const String consentPointsTitle = '在你继续之前，请了解：';
+  static const String consentPointLocation =
+      '定位是可选的，只用于取当前城市的天气。坐标只会随天气缓存存在本机，'
+      '并另存「上次位置」最长 48 小时；不上传、不参与系统云备份。';
+  static const String consentPointData =
+      '不收集账号、设备标识、位置历史与使用行为，不做任何统计上报。';
+  static const String consentPointCamera =
+      '加速度计只用于「写实背景」的视差，读数不落盘、不出设备；关闭写实背景后即停止读取。';
+  static const String consentMore = '阅读完整隐私政策';
+  static const String consentAgree = '同意并继续';
+  static const String consentBrowseOnly = '仅浏览，不使用定位';
+  static const String consentDecline = '不同意，退出';
+  static const String consentLegalNote =
+      '点击「同意并继续」表示你已阅读并同意隐私政策。选择「仅浏览」不会申请任何定位权限。';
+
+  // 隐私政策页（P0-3）
+  static const String privacyPolicyTitle = '隐私政策';
+  static const String privacyPolicyUpdated = '更新日期：2026-11-16';
+  static const String privacyPolicyEffective = '生效日期：2026-11-16';
+  static const String privacyPolicyVersion = '政策版本：1.0';
+
+  /// 隐私问题联系方式。留空时页面显示「以应用商店页公示的联系方式为准」——
+  /// 正式发布前请在商店后台公示一个可达的邮箱，或在这里填写。
+  static const String privacyContactEmail = '';
+  static const String consentRevoke = '撤回隐私同意';
+  static const String consentRevokeHint =
+      '撤回后下次启动会重新征求同意；不会删除已有的本地缓存。';
+  static const String consentRevokeTitle = '撤回隐私同意？';
+  static const String consentRevokeBody = '撤回后本应用会在下次启动时重新征求同意。本地缓存不会被删除。';
 
   // 无障碍
   static const String semanticsCurrentWeather = '当前天气';
+
+  /// 天数由数据决定（P1-9）。
+  static String semanticsDaily(int days) => '未来 $days 天预报';
   static const String semanticsHourly = '逐小时预报';
-  static const String semanticsDaily = '未来七天预报';
   static const String semanticsAqi = '空气质量';
   static const String semanticsAdvice = '天气建议';
   static const String swipeDeleteHint = '左滑删除城市';
   static const String pullRefreshHint = '下拉刷新';
+
+  // 权限引导（P2-7）
+  static const String locationDeniedTitle = '没有定位权限';
+  static const String locationDeniedBody = '可以手动搜索添加城市；也可以去系统设置里开启定位。';
+  static const String openSettings = '去设置';
+  static const String notNow = '暂不';
 }

@@ -30,18 +30,27 @@ import '../validate/t03_validator.dart';
 /// 合规：和风条款禁止批量缓存/预下载地理数据，这里只按用户查询实时请求（05 §9）；
 /// 预警必须保留原始发布机构与发布时间（05 §9）。
 class QWeatherApi {
-  QWeatherApi({required this.host, required this.apiKey, JsonHttpClient? http})
-    : _http =
-          http ??
-          JsonHttpClient(
-            userAgent: 'Tianqi/1.1.0 (Flutter; +https://www.qweather.com)',
-          );
+  QWeatherApi({
+    required this.host,
+    required this.apiKey,
+    this.proxyBase,
+    JsonHttpClient? http,
+  }) : _http =
+           http ??
+           JsonHttpClient(
+             userAgent: 'QinglanWeather/1.2.0 (Flutter; +https://www.qweather.com)',
+           );
 
   /// 开发者专属 API Host（不含 `https://`），例如 `abcxyz.qweatherapi.com`。
   final String host;
 
-  /// API KEY 凭据。
+  /// API KEY 凭据。走 [proxyBase] 时为空（Key 在服务端）。
   final String apiKey;
+
+  /// 转发层基地址（P0-7）。为空时直连和风。
+  final String? proxyBase;
+
+  bool get usesProxy => proxyBase != null && proxyBase!.isNotEmpty;
 
   final JsonHttpClient _http;
 
@@ -53,16 +62,28 @@ class QWeatherApi {
   /// 预报小时数：24h 足够首页窗口（W-06）+ 未来 6h 降水判断（W-16）。
   static const int forecastHours = 24;
 
-  /// 预报天数：7 天（首页 7 天列表）。
-  static const int forecastDays = 7;
+  /// 预报天数：15 天（P1-9；和风 v1 daily 支持 15d/30d）。
+  static const int forecastDays = 15;
 
-  Map<String, String> get _authHeaders => {'X-QW-Api-Key': apiKey};
+  /// 直连时带 Key；走转发层时不带（Key 只在服务端，反编译 APK 也拿不到）。
+  Map<String, String> get _authHeaders =>
+      usesProxy ? const <String, String>{} : <String, String>{'X-QW-Api-Key': apiKey};
 
   Uri _uri(String path, Map<String, String?> query) {
     final q = <String, String>{};
     for (final entry in query.entries) {
       final v = entry.value;
       if (v != null && v.isNotEmpty) q[entry.key] = v;
+    }
+    if (usesProxy) {
+      var base = proxyBase!;
+      while (base.endsWith('/')) {
+        base = base.substring(0, base.length - 1);
+      }
+      final uri = Uri.parse('$base$path');
+      return uri.replace(
+        queryParameters: <String, String>{...uri.queryParameters, ...q},
+      );
     }
     return Uri.https(host, path, q.isEmpty ? null : q);
   }
@@ -461,8 +482,10 @@ class QWeatherApi {
     final indexes = (json['indexes'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .toList();
+    // P1-3：两个口径都留下——24h 国标是主口径，1h 是设置里可选并排显示的次口径。
+    final cnAqi1h = _aqiOf(indexes, 'cn-mee-1h');
     int? cnAqi = _aqiOf(indexes, 'cn-mee');
-    cnAqi ??= _aqiOf(indexes, 'cn-mee-1h');
+    cnAqi ??= cnAqi1h;
     final usAqi = _aqiOf(indexes, 'us-epa');
 
     final pollutants = <String, double?>{
@@ -508,6 +531,7 @@ class QWeatherApi {
     return AirQuality(
       time: now,
       cnAqi: cnAqi,
+      cnAqi1h: cnAqi1h,
       usAqi: usAqi,
       pm25: pollutants['pm25'],
       pm10: pollutants['pm10'],

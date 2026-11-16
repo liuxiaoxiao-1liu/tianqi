@@ -25,14 +25,32 @@ class RefreshScheduler {
   final void Function(int minutes)? onChanged;
 
   late int _intervalMinutes;
+
+  /// S-04 成本倍数（1 / 2 / 4）：预算吃紧时把自动刷新继续拉长。
+  double _costFactor = 1.0;
   Timer? _timer;
   bool _foreground = true;
   bool _isPowerSave = false;
   int _consecutiveFailures = 0;
 
-  int get intervalMinutes =>
-      effectiveIntervalMinutes(_intervalMinutes, isPowerSave: _isPowerSave);
+  int get intervalMinutes {
+    final base = effectiveIntervalMinutes(
+      _intervalMinutes,
+      isPowerSave: _isPowerSave,
+    );
+    final scaled = (base * _costFactor).round();
+    return scaled.clamp(1, 24 * 60);
+  }
+
   bool get isRunning => _timer?.isActive ?? false;
+
+  /// 按成本守门结论调整自动刷新频率（P1-2 / P4-7）。
+  void setCostFactor(double factor) {
+    final next = factor.isFinite && factor > 0 ? factor.clamp(1.0, 4.0) : 1.0;
+    if ((_costFactor - next).abs() < 0.01) return;
+    _costFactor = next;
+    if (_foreground) start();
+  }
 
   void setIntervalMinutes(int minutes) {
     _intervalMinutes = minutes;

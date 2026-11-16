@@ -36,7 +36,7 @@ class _DailyListState extends State<DailyList> {
 
   @override
   Widget build(BuildContext context) {
-    // 缓存里可能带昨天：从「今天」开始截取，避免「未来 7 天」首行是昨天。
+    // 缓存里可能带昨天：从「今天」开始截取，避免列表首行是昨天。
     final todayIndex = widget.days.indexWhere((DayView d) => d.isToday);
     final source = todayIndex > 0 ? widget.days.skip(todayIndex) : widget.days;
     final visible = source.take(kMaxForecastDays).toList();
@@ -58,12 +58,12 @@ class _DailyListState extends State<DailyList> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SectionTitle(
-            title: UiStrings.dailyTitle,
+            title: UiStrings.dailyTitle(visible.length),
             foreground: widget.foreground,
             padding: const EdgeInsets.symmetric(horizontal: UiSpacing.lg),
           ),
           const SizedBox(height: UiSpacing.xs),
-          // U-05：7 条固定数量，用 Column 比嵌套 ListView 更可控。
+          // U-05：条数固定（7/15 天由 kMaxForecastDays 决定），用 Column 比嵌套 ListView 更可控。
           for (var i = 0; i < visible.length; i++)
             StaggeredEntry(
               key: ValueKey<int>(visible[i].time),

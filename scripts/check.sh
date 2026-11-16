@@ -8,6 +8,9 @@ echo "== E-08 依赖层次检测 =="
 "$HOME/.local/share/flutter/bin/cache/dart-sdk/bin/dart" run tool/layer_check.dart
 "$HOME/.local/share/flutter/bin/cache/dart-sdk/bin/dart" run tool/layer_check.dart --self-test
 
+echo "== P4-2 文档/代码一致性 =="
+bash scripts/check_docs.sh
+
 echo "== dart analyze（零告警门槛）=="
 flutter analyze
 
