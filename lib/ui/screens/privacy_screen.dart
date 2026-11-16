@@ -92,7 +92,12 @@ class PrivacyScreen extends ConsumerWidget {
     );
 
     if (!showAppBar) return body;
-    return ScenePageScaffold(title: UiStrings.privacyPolicyTitle, body: body);
+    // useScene: false —— 首启同意前打开本页时，不能读天气状态（否则会先发请求）。
+    return ScenePageScaffold(
+      title: UiStrings.privacyPolicyTitle,
+      body: body,
+      useScene: false,
+    );
   }
 
   Future<void> _confirmRevoke(BuildContext context, WidgetRef ref) async {

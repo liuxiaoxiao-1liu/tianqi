@@ -77,11 +77,19 @@ class CityListState {
 class CityNotifier extends Notifier<CityListState> {
   Future<void> _queue = Future<void>.value();
   bool _prefetching = false;
+  bool _disposed = false;
 
   @override
   CityListState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(init);
     return const CityListState();
+  }
+
+  /// 异步回调里改状态前先确认还活着：离开城市页时预取/反查可能仍在飞行中。
+  void _set(CityListState next) {
+    if (_disposed) return;
+    state = next;
   }
 
   CityStore get _store => ref.read(cityStoreProvider);
@@ -226,7 +234,8 @@ class CityNotifier extends Notifier<CityListState> {
               : r,
         )
         .toList();
-    state = state.copyWith(records: records);
+    _set(state.copyWith(records: records));
+    if (_disposed) return;
     await _persist(op: 'name', before: before);
   }
 
@@ -253,8 +262,8 @@ class CityNotifier extends Notifier<CityListState> {
           if (budget.isDailyBudgetExhausted) return;
           final loc = queue.removeAt(0);
           final ok = await repo.prefetchForecast(loc);
-          if (ok) {
-            state = state.copyWith(tempRevision: state.tempRevision + 1);
+          if (ok && !_disposed) {
+            _set(state.copyWith(tempRevision: state.tempRevision + 1));
           }
         }
       }

@@ -18,12 +18,20 @@ class ScenePageScaffold extends ConsumerStatefulWidget {
     super.key,
     this.actions = const <Widget>[],
     this.resizeToAvoidBottomInset = true,
+    this.useScene = true,
   });
 
   final String title;
   final Widget body;
   final List<Widget> actions;
   final bool resizeToAvoidBottomInset;
+
+  /// 是否跟随主屏写实场景。
+  ///
+  /// P0-4：隐私政策页在**首启同意之前**也可能被打开，那里绝不能读 [weatherStateProvider]
+  /// —— 读它会构建 WeatherNotifier，进而触发定位与网络请求，等于「先收集、后同意」。
+  /// 这类页面传 `false`：用中性渐变 + 无场景层。
+  final bool useScene;
 
   @override
   ConsumerState<ScenePageScaffold> createState() => _ScenePageScaffoldState();
@@ -35,9 +43,10 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = ref.watch(weatherStateProvider);
+    // 关键：useScene=false 时**不** watch weatherStateProvider（见字段注释）。
+    final state = widget.useScene ? ref.watch(weatherStateProvider) : null;
     final settings = ref.watch(settingsProvider);
-    final view = state.view;
+    final view = state?.view;
 
     final colors = view == null
         ? kNeutralGradient
@@ -47,10 +56,10 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
             localHour: view.localHour,
             cloudCover: view.cloudCover,
           );
-    final sceneInput = settings.sceneBackground
+    final sceneInput = widget.useScene && settings.sceneBackground
         ? SceneInput.from(
             view: view,
-            current: state.page.data?.forecast?.data.current,
+            current: state?.page.data?.forecast?.data.current,
           )
         : null;
     final ink = decideSceneInk(input: sceneInput, fallbackGradient: colors);

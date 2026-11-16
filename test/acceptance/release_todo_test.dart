@@ -270,6 +270,16 @@ void main() {
       expect(provider.forecastCalls, 0, reason: '同意前不能发天气请求');
       expect(source.positionCalls, 0, reason: '同意前不能申请定位');
 
+      // 同意页里点「阅读完整隐私政策」：隐私页也不能触发天气/定位
+      // （ScenePageScaffold 默认会 watch 天气状态，这里必须不读）。
+      await tester.tap(find.text(UiStrings.consentMore));
+      await tester.pumpAndSettle();
+      expect(find.text(UiStrings.privacyPolicyTitle), findsWidgets);
+      expect(provider.forecastCalls, 0, reason: '隐私页不能先发天气请求');
+      expect(source.positionCalls, 0, reason: '隐私页不能先申请定位');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
       // 选「仅浏览」：可进主屏，但始终不申请定位。
       await tester.tap(find.text(UiStrings.consentBrowseOnly));
       await tester.pump();
