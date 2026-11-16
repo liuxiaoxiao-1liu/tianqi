@@ -1,5 +1,9 @@
 // 关于页（F13 / P2-10）：版本、数据来源署名、隐私说明、开源许可、更新日志、反馈渠道。
+import 'dart:convert';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../material.dart';
 import '../strings.dart';
@@ -7,14 +11,15 @@ import '../theme/tokens.dart';
 import '../widgets/legal_sections.dart';
 import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../../state/diagnostics.dart';
 import 'changelog_screen.dart';
 
 /// 关于页。
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return ScenePageScaffold(
       title: UiStrings.aboutTitle,
@@ -115,10 +120,53 @@ class AboutScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _feedback(context),
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: kMinTouchTarget,
+                leading: const Icon(Icons.bug_report_outlined),
+                title: const Text(UiStrings.diagnosticsExport),
+                subtitle: const Text(UiStrings.diagnosticsExportSubtitle),
+                trailing: const Icon(Icons.ios_share),
+                onTap: () => _exportDiagnostics(context, ref),
+              ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+/// P2-9：导出诊断包。优先走系统分享，没有分享面板就退回复制（不能白失败）。
+Future<void> _exportDiagnostics(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final String report;
+  try {
+    report = await buildDiagnostics(ref);
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text(UiStrings.diagnosticsFailed)),
+    );
+    return;
+  }
+
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: <XFile>[
+          XFile.fromData(
+            utf8.encode(report),
+            mimeType: 'text/plain',
+            name: 'qinglan-diagnostics.txt',
+          ),
+        ],
+        subject: '晴岚天气诊断包',
+      ),
+    );
+  } catch (_) {
+    await Clipboard.setData(ClipboardData(text: report));
+    messenger.showSnackBar(
+      const SnackBar(content: Text(UiStrings.diagnosticsCopied)),
     );
   }
 }

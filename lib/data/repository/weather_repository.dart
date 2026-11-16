@@ -580,6 +580,9 @@ class WeatherRepository {
   /// 错误分类的对外入口（C-08）。
   ErrorClassification classify(AppError error) => classifyError(error);
 
+  /// 当前缓存条目数（诊断包用）。
+  Future<int> cachedEntryCount() async => (await cache.cachedKeys()).length;
+
   /// 缓存预算提示（C-06）。
   Future<bool> cacheWithinBudget() async =>
       (await cache.cachedKeys()).length <= kMainCacheCapacity;

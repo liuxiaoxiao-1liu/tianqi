@@ -147,6 +147,11 @@ abstract final class UiStrings {
 
   /// 反馈邮箱。留空时「反馈与建议」会提示走商店留言（发布前建议填写）。
   static const String feedbackEmail = '';
+  static const String diagnosticsExport = '导出诊断包';
+  static const String diagnosticsExportSubtitle =
+      '版本、缓存、预算与最近错误（不含坐标与城市名）';
+  static const String diagnosticsCopied = '诊断包已复制到剪贴板';
+  static const String diagnosticsFailed = '诊断包导出失败';
 
   // 数据来源 / 合规（§5.3）
   static const String dataSourceSection = '数据来源';
