@@ -53,6 +53,7 @@ flutter run                # 需要已连接的 Android 设备
 
 ```bash
 scripts/check.sh           # E-08 层次检测 + 文档一致性 + analyze 零告警 + flutter test
+scripts/coverage.sh        # 分层覆盖率（state/domain/data/ui），--check 可卡下限
 scripts/build_release.sh   # release APK，按 ABI 拆分（E-01），自动读取 tool/qweather.env
 ```
 

@@ -49,6 +49,7 @@
 
 - 删除单源下无调用者的 S-01/S-03/S-05/S-08 路由代码与 `ProviderRegistry`（P4-1），
   算法说明留档 `docs/05`。
+- 新增 `scripts/coverage.sh`：分层覆盖率实测（state 74.1% / domain 93.9% / 合计 77.1%）。
 - 新增 `scripts/check_docs.sh`：断言关键常量与承诺在代码/文档之间一致（P4-2）。
 - 新增 GitHub Actions 质量门禁（P4-3）。
 - 新增图标生成脚本 `tool/make_icon.py`。
