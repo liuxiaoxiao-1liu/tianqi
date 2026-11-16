@@ -83,7 +83,7 @@ class ArtBook with WidgetsBindingObserver {
       return frame.image;
     } catch (e) {
       // 素材缺失/损坏：记一次就够了，界面继续用渐变兜底。
-      debugPrint('ArtBook: 解码失败 $path ($e)');
+      if (kDebugMode) debugPrint('ArtBook: 解码失败 $path ($e)');
       return null;
     }
   }

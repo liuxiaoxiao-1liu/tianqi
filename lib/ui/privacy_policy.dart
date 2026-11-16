@@ -41,8 +41,10 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
   PrivacyClause(
     '四、数据存在哪里',
     '全部数据存在本机应用私有目录（SharedPreferences），其他应用无法读取。'
-        '本应用不设自有服务器，不上传、不同步、不备份你的数据到云端：'
-        '系统级自动备份与设备间迁移已通过 android:allowBackup="false" 与备份排除规则关闭。',
+        '本应用不上传、不同步、不备份你的数据到云端：'
+        '系统级自动备份与设备间迁移已通过 android:allowBackup="false" 与备份排除规则关闭。\n'
+        '若某个构建启用了「API 转发层」（用于避免把接口密钥放进安装包），天气请求会先到转发层再到和风；'
+        '转发层只转发请求、按 IP 限频，不记录查询内容、不用于追踪。',
   ),
   PrivacyClause(
     '五、保留多久',
@@ -68,7 +70,8 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
     '网络（INTERNET）：请求天气数据所必需。\n'
         '粗略位置（ACCESS_COARSE_LOCATION）：可选，可在系统设置中随时撤回，撤回后仍可手动选城市。\n'
         '本应用不申请精确位置、后台位置、读写存储、相机、麦克风、通讯录等权限。\n'
-        '「分享天气卡片」由你主动触发：卡片只含城市、温度与天气，不含坐标；图片交给系统分享面板，本应用不上传。',
+        '「分享天气卡片」由你主动触发：卡片只含城市、温度与天气，不含坐标；图片交给系统分享面板，本应用不上传。\n'
+        '通知权限（Android 13+）：只有你打开「每日天气通知」时才会申请；通知内容在本机构造，不经过任何推送服务。',
   ),
   PrivacyClause(
     '九、未成年人',

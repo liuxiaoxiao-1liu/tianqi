@@ -5,11 +5,19 @@ import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../core/units.dart';
+import '../../state/notification_notifier.dart';
 import '../../state/providers.dart';
 import 'about_screen.dart';
 import '../widgets/legal_sections.dart';
 import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+
+/// state 层的通知错误原因 → 用户可见文案（ui 层负责映射，避免 state 依赖 ui）。
+String _notificationErrorText(NotificationError? error) => switch (error) {
+  NotificationError.permissionDenied => UiStrings.notificationPermissionDenied,
+  // 初始化失败等没有具体原因的情况，也提示去系统设置检查通知权限。
+  null => UiStrings.notificationPermissionDenied,
+};
 
 /// 设置页。
 class SettingsScreen extends ConsumerWidget {
@@ -19,6 +27,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final notification = ref.watch(notificationProvider);
     final theme = Theme.of(context);
 
     return ScenePageScaffold(
@@ -122,6 +131,37 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.showRealtimeAqi,
                 activeThumbColor: theme.colorScheme.primary,
                 onChanged: notifier.setShowRealtimeAqi,
+              ),
+            ],
+          ),
+          _SettingsCard(
+            title: UiStrings.notificationSection,
+            children: <Widget>[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(UiStrings.dailyNotification),
+                subtitle: const Text(UiStrings.dailyNotificationHint),
+                value: notification.enabled,
+                activeThumbColor: theme.colorScheme.primary,
+                // 本地设置读完之前禁用开关，避免用默认值覆盖已保存的开启状态。
+                onChanged: !notification.isLoaded
+                    ? null
+                    : (bool value) async {
+                        final bool ok = await ref
+                            .read(notificationProvider.notifier)
+                            .setEnabled(value);
+                        // P2-2：权限被拒时开关已回滚，这里把 state 层的原因映射成文案提示。
+                        if (!ok && context.mounted) {
+                          final NotificationError? error = ref
+                              .read(notificationProvider)
+                              .lastError;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(_notificationErrorText(error)),
+                            ),
+                          );
+                        }
+                      },
               ),
             ],
           ),

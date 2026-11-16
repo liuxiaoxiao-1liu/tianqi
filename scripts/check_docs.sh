@@ -69,10 +69,13 @@ has lib/data/api/qweather_api.dart "forecastDays = 15" "预报天数 = 15（P1-9
 same_number lib/domain/cache_policy/c01_cache_key.dart "kCacheSchemaVersion = [0-9]+" docs/02-接口与数据契约.md "schemaVersion: int .*当前 [0-9]+" "缓存 schema 版本与契约文档一致"
 
 echo "== 4. 依赖与合规清单 =="
-for dep in flutter_riverpod http shared_preferences timezone intl geolocator connectivity_plus material_ui sensors_plus share_plus; do
+for dep in flutter_riverpod http shared_preferences timezone intl geolocator connectivity_plus material_ui sensors_plus share_plus flutter_local_notifications cupertino_icons; do
   has docs/10-第三方依赖与SDK清单.md "\`$dep\`" "依赖清单覆盖 $dep"
 done
 has docs/10-第三方依赖与SDK清单.md "ACCESS_COARSE_LOCATION" "依赖清单写明定位权限"
+has docs/10-第三方依赖与SDK清单.md "POST_NOTIFICATIONS" "依赖清单写明通知权限"
+has docs/10-第三方依赖与SDK清单.md "ACCESS_NETWORK_STATE" "依赖清单写明网络状态权限"
+has docs/10-第三方依赖与SDK清单.md "VIBRATE" "依赖清单写明震动权限"
 has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"
 
 echo "== 5. 测试规模与文档 =="

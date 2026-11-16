@@ -624,6 +624,9 @@ class WeatherRepository {
   /// 错误分类的对外入口（C-08）。
   ErrorClassification classify(AppError error) => classifyError(error);
 
+  /// 删除某城市的缓存（隐私承诺：删城市 = 删该城市缓存与坐标）。
+  Future<void> purgeCache(Location loc) => cache.remove(cacheKeyFor(loc));
+
   /// 当前缓存条目数（诊断包用）。
   Future<int> cachedEntryCount() async => (await cache.cachedKeys()).length;
 

@@ -36,13 +36,22 @@ class ErrorClassification {
   final bool retryable;
 
   /// 角标用的短文案（设计文档 §5.2：可见但克制，不弹窗）。
+  ///
+  /// P2-8：几类失败必须一眼能分开——
+  /// - [ErrorKind.configMissing]：配置问题（「数据源未配置」），重试也没用；
+  /// - [ErrorKind.offline] / [ErrorKind.timeout]：本机网络问题（「网络不可用」/「网络超时」）；
+  /// - [ErrorKind.serverError]：本机网络正常但数据源不可达（「数据源不可达」）；
+  /// - [ErrorKind.decodeError]：数据源可达但返回内容异常（「返回数据异常」）；
+  /// - [ErrorKind.rateLimited]：请求过多被降频（「更新频率已降低」）。
+  ///
+  /// 这九条文案两两不同，由 `test/domain/error_wording_test.dart` 锁死。
   String get badgeText => switch (kind) {
     ErrorKind.offline => '网络不可用',
-    ErrorKind.timeout => '网络较慢',
+    ErrorKind.timeout => '网络超时',
     ErrorKind.rateLimited => '更新频率已降低',
-    ErrorKind.serverError => '服务暂时不可用',
+    ErrorKind.serverError => '数据源不可达',
     ErrorKind.badRequest => '请求有误',
-    ErrorKind.decodeError => '数据异常',
+    ErrorKind.decodeError => '返回数据异常',
     ErrorKind.permissionDenied => '未获得定位权限',
     ErrorKind.configMissing => '数据源未配置',
     ErrorKind.unknown => '出错了',

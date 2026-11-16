@@ -126,6 +126,15 @@ abstract final class UiStrings {
   static const String monthlyBudgetHint = '0 元表示只使用免费额度；预算越紧，自动刷新越省。';
   static const String budgetThrottled = '为控制成本，刷新频率已自动降低。';
   static const String budgetExhausted = '已达到本月预算，仅手动刷新会更新数据。';
+  static const String notificationSection = '通知';
+  static const String dailyNotification = '每日天气通知';
+  static const String dailyNotificationHint =
+      '每天 07:30 用当天天气提醒你一次；不常驻后台，重启后自动恢复。';
+  static const String notificationPermissionDenied =
+      '系统未允许通知，可到系统设置里为晴岚天气开启。';
+  static const String notificationScheduled = '已开启每日天气通知';
+  static const String notificationCancelled = '已关闭每日天气通知';
+
   static const String motionSection = '显示与动效';
   static const String reduceMotion = '减少动效';
   static const String reduceMotionHint = '关闭列表错峰动画与数值过渡。';

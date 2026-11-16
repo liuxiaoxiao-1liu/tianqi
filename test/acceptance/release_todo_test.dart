@@ -48,11 +48,18 @@ void main() {
       final clock = FixedClock(kNow);
       final budget = RequestBudget(clock: clock)..configureForInterval(15);
 
-      // 24h / 15min = 96 轮；每轮 4 个分区。
-      expect(budget.maxPerDay, greaterThanOrEqualTo(96 * 4));
+      // 24h / 15min = 96 轮；每轮 6 个分区（forecast/aqi/minutely/alerts/indices/aqiTrend）。
+      expect(budget.maxPerDay, 96 * 6 + 40);
 
       for (var cycle = 0; cycle < 96; cycle++) {
-        for (final key in <String>['forecast', 'aqi', 'minutely', 'alerts']) {
+        for (final key in <String>[
+          'forecast',
+          'aqi',
+          'minutely',
+          'alerts',
+          'indices',
+          'aqiTrend',
+        ]) {
           expect(
             budget.shouldThrottle('$key:geo'),
             isFalse,

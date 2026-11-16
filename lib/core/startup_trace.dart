@@ -43,6 +43,22 @@ class StartupTrace {
     return b - a;
   }
 
+  /// 某个 mark 的序号（第一次记录的位置；越小越早），未记录返回 null。
+  ///
+  /// 毫秒精度下同一毫秒内的两个 mark `durationMs` 会是 0，
+  /// 所以「先后顺序」必须看记录序号而不是时间差（P2-12 测试用）。
+  int? markIndex(String stage) {
+    final index = _order.indexOf(stage);
+    return index < 0 ? null : index;
+  }
+
+  /// [a] 是否严格早于 [b]（两者都记录过）。
+  bool markedBefore(String a, String b) {
+    final ia = markIndex(a);
+    final ib = markIndex(b);
+    return ia != null && ib != null && ia < ib;
+  }
+
   /// 各阶段耗时：`stage → 距上一阶段的毫秒数`。
   Map<String, int> summary() {
     final out = <String, int>{};
@@ -69,6 +85,23 @@ class StartupTrace {
   static final Stopwatch _stopwatch = Stopwatch()..start();
 
   static int _nowMs() => _stopwatch.elapsedMicroseconds ~/ 1000;
+}
+
+/// P2-12 冷启动埋点的 mark 名（集中定义，避免字符串在 notifier/测试里各写一份）。
+class StartupMarks {
+  const StartupMarks._();
+
+  /// 读取缓存快照开始（有缓存时首帧的数据来源）。
+  static const String cacheReadStart = 'cache_read_start';
+
+  /// 读取缓存快照结束。
+  static const String cacheReadEnd = 'cache_read_end';
+
+  /// 第一次把带 `ViewData` 的状态推出去（缓存或网络事件触发的都算）。
+  static const String firstFrame = 'first_frame';
+
+  /// 进入 `watchForecast` 网络流之前。
+  static const String networkStart = 'network_start';
 }
 
 /// 预算常量（供文档与测试引用，避免"预算"散落在注释里）。

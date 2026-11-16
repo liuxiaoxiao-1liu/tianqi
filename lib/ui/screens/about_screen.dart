@@ -11,7 +11,7 @@ import '../theme/tokens.dart';
 import '../widgets/legal_sections.dart';
 import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
-import '../../state/diagnostics.dart';
+import '../diagnostics/export.dart';
 import 'changelog_screen.dart';
 
 /// 关于页。

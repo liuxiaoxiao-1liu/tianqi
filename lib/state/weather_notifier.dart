@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/result.dart';
+import '../core/startup_trace.dart';
 import '../data/repository/swr.dart';
 import '../domain/models/air_quality.dart';
 import '../domain/models/forecast_data.dart';
@@ -113,6 +115,17 @@ class WeatherNotifier extends Notifier<WeatherState> {
   int _loadToken = 0;
   String? _loadingId;
 
+  /// P2-12 冷启动首帧埋点：只认第一次真正跑完缓存读取的那次 `_load`。
+  ///
+  /// 冷启动可能因「城市初始化 / 监听切城」连触发两次 `_load`，被后一次用
+  /// token 作废的那次不能污染埋点；因此先用局部 trace 记录，token 仍有效时
+  /// 才把它提交为 [_coldStartTrace]。
+  StartupTrace? _coldStartTrace;
+  bool _coldStartTraceClaimed = false;
+
+  /// 冷启动埋点（测试读取；profile 日志在首帧时打印一次）。
+  StartupTrace get startupTrace => _coldStartTrace ??= StartupTrace();
+
   /// 最近一次合成 ViewData 的输入（用于设置变化后重算）。
   _ComposeArgs? _lastArgs;
 
@@ -187,9 +200,18 @@ class WeatherNotifier extends Notifier<WeatherState> {
     final repo = ref.read(repositoryProvider);
     final clock = ref.read(clockProvider);
 
+    // P2-12：冷启动只埋一次；被 token 作废的那次不提交。
+    final trace = _coldStartTraceClaimed ? null : StartupTrace();
+
     // ---- 阶段 1：缓存预热（有缓存先出屏，§3.1 首帧 ≤ 400ms）----
+    trace?.mark(StartupMarks.cacheReadStart);
     final snapshot = await repo.readSnapshot(loc);
     if (token != _loadToken) return;
+    if (trace != null) {
+      _coldStartTraceClaimed = true;
+      _coldStartTrace = trace;
+      trace.mark(StartupMarks.cacheReadEnd);
+    }
 
     final cachedForecast = snapshot?.forecast;
     final cachedAqi = snapshot?.aqi;
@@ -230,6 +252,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
         isRefreshing: true,
       );
     }
+    // 有缓存时首帧就在这里出屏（无缓存时为 null，不会记 mark）。
+    _markFirstFrame(trace);
 
     // ---- 阶段 2：预报（SWR 流）----
     Section<ForecastData>? forecast = cachedForecast;
@@ -238,6 +262,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
         : SourceStatus.stale;
     AppError? lastError;
 
+    trace?.mark(StartupMarks.networkStart);
     await for (final event in repo.watchForecast(loc, force: force)) {
       if (token != _loadToken) return;
       switch (event) {
@@ -284,6 +309,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
         refreshing: true,
         error: lastError,
       );
+      // 无缓存时首个带 view 的状态来自这里（网络事件），有缓存时这步是空操作。
+      _markFirstFrame(trace);
     }
 
     // ---- 阶段 3：AQI + 分钟级（并行；首屏 HTTP 并发 ≤ 2）----
@@ -363,6 +390,26 @@ class WeatherNotifier extends Notifier<WeatherState> {
       }
     }
     return _Collected<T>(section: section, status: status, error: error);
+  }
+
+  /// P2-12：第一次把带 `ViewData` 的状态推出去时记 `first_frame`。
+  ///
+  /// 有缓存时它发生在 `network_start` 之前（首帧来自缓存）；
+  /// 无缓存时骨架没有 view，只能等网络事件，顺序自然反过来。
+  void _markFirstFrame(StartupTrace? trace) {
+    if (trace == null) return;
+    if (state.view == null) return;
+    if (trace.markIndex(StartupMarks.firstFrame) != null) return;
+    trace.mark(StartupMarks.firstFrame);
+    if (kDebugMode || kProfileMode) {
+      // profile 日志即可看到阶段耗时；release 不打印。
+      final parts = trace
+          .summary()
+          .entries
+          .map((e) => '${e.key}=${e.value}ms')
+          .join(' ');
+      debugPrint('[startup] first_frame  $parts');
+    }
   }
 
   void _emit({
@@ -521,9 +568,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
           SourceStatus.error => Err<Section<List<AqiHourPoint>>>(
             error ?? const AppError(kind: ErrorKind.unknown),
           ),
-          SourceStatus.fresh || SourceStatus.stale => aqiTrend == null
-              ? null
-              : Ok<Section<List<AqiHourPoint>>>(aqiTrend),
+          SourceStatus.fresh || SourceStatus.stale =>
+            aqiTrend == null ? null : Ok<Section<List<AqiHourPoint>>>(aqiTrend),
           _ => null,
         },
       ),

@@ -112,6 +112,9 @@ class LocationService {
     }
   }
 
+  /// 清除「上次位置」（隐私：超过保留期的记录不能只是不用，要删掉）。
+  Future<void> clearLastKnown() => store.remove(_key);
+
   Future<void> saveLastKnown(GeoPoint point, String tz) async {
     final record = LastKnownLocation(point: point, at: clock.now(), tz: tz);
     await store.setString(_key, jsonEncode(record.toJson()));
@@ -157,6 +160,11 @@ class LocationService {
 
     // ---- 2. 上次成功定位（48h 内）----
     final lastKnown = await readLastKnown();
+    if (lastKnown != null &&
+        clock.now() - lastKnown.at > lastKnownMaxAgeSeconds) {
+      // 超过 48h：按隐私承诺直接删掉，而不是「不用但留着」。
+      await clearLastKnown();
+    }
     if (lastKnown != null &&
         clock.now() - lastKnown.at <= lastKnownMaxAgeSeconds) {
       used.add(LocationStep.lastKnown);

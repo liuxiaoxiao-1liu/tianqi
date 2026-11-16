@@ -27,9 +27,12 @@ else
   echo "凭据模式：直连和风（KEY 会进 APK，仅限自用/调试）"
 fi
 
-# 可选：正式签名凭据由 android/key.properties 提供（不入库）。
+# 正式签名凭据由 android/key.properties 提供（不入库）。
+# 这里必须 fail-fast：静默回落到 debug 签名的包一旦被提审，会被商店拒绝，代价远大于一次构建失败。
 if [[ ! -f android/key.properties ]]; then
-  echo "警告：android/key.properties 缺失 → release 包会回落到 debug 签名，不可上架。" >&2
+  echo "错误：android/key.properties 缺失，拒绝构建 release 包。" >&2
+  echo "      发布包必须用正式证书签名（见 docs/07 P0-1）。" >&2
+  exit 1
 fi
 
 flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm \

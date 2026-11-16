@@ -24,6 +24,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // P2-2：flutter_local_notifications（v10 起）的 AAR metadata 要求宿主
+        // 启用 core library desugaring，否则 :app:checkDebugAarMetadata 直接失败。
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -71,6 +74,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+// P2-2：与上面的 isCoreLibraryDesugaringEnabled 配套（插件 README 要求）。
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

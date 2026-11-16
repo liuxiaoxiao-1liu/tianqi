@@ -172,9 +172,16 @@ class CityNotifier extends Notifier<CityListState> {
   });
 
   /// 删除。幂等：id 已不存在时返回 true（重复的 dismiss 回调不再报错）。
+  ///
+  /// 隐私：删城市必须同时删掉该城市的缓存快照与坐标（隐私政策承诺），
+  /// 并把写前备份也刷新成删除后的列表——否则「已删除」的坐标还会留在 backup 里。
   Future<bool> remove(String id) => _exclusive(() async {
     final before = state.records;
-    if (!before.any((r) => r.location.id == id)) return true;
+    final target = before
+        .where((r) => r.location.id == id)
+        .map((r) => r.location)
+        .toList();
+    if (target.isEmpty) return true;
     final result = removeCity(state.cities, id);
     if (!result.removed) {
       state = state.copyWith(lastMessage: result.message);
@@ -190,6 +197,9 @@ class CityNotifier extends Notifier<CityListState> {
       lastMessage: null,
     );
     await _persist(op: 'remove', before: before);
+    // 删缓存 + 备份里也不留被删城市的坐标。
+    await ref.read(repositoryProvider).purgeCache(target.first);
+    await _store.writeBackup(state.records);
     return true;
   });
 

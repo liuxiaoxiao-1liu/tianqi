@@ -4,9 +4,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'domain/models/settings.dart';
+import 'domain/view/view_data.dart';
 import 'state/cost_notifier.dart';
+import 'state/notification_notifier.dart';
 import 'state/providers.dart';
 import 'state/scheduler.dart';
+import 'state/weather_notifier.dart';
 import 'ui/layout/u06_text_scale.dart';
 import 'ui/material.dart';
 import 'ui/navigation/app_route_observer.dart';
@@ -137,6 +140,32 @@ class ConsentGate extends ConsumerWidget {
     final consent = ref.watch(consentProvider);
     if (!consent.isLoaded) return const _LaunchPlaceholder();
     if (!consent.isDecided) return const ConsentScreen();
+    return const _HomeShell();
+  }
+}
+
+/// 同意之后的一层接线壳（P2-2 每日通知）。
+///
+/// 放在 ConsentGate 之后而不是 WeatherApp.build 里：这两个 provider 一旦被读取
+/// 就会初始化天气/城市层（定位与网络），不能发生在隐私同意之前。
+class _HomeShell extends ConsumerWidget {
+  const _HomeShell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 初始化通知状态：本地已开启时重排一次（重启/换设备后恢复；插件自带 boot receiver）。
+    ref.watch(notificationProvider.select((NotificationState s) => s.isLoaded));
+
+    // 天气刷新成功（view 变化）→ 用最新数据覆盖每日通知内容；开关关闭时状态层直接忽略。
+    ref.listen<WeatherState>(weatherStateProvider, (
+      WeatherState? previous,
+      WeatherState next,
+    ) {
+      final ViewData? view = next.view;
+      if (view == null || identical(previous?.view, view)) return;
+      ref.read(notificationProvider.notifier).onWeatherUpdated(view);
+    });
+
     return const HomeScreen();
   }
 }

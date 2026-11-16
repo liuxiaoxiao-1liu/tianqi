@@ -8,6 +8,8 @@ import '../data/cache/key_value_store.dart';
 import '../data/health/provider_health.dart';
 import '../data/location/location_service.dart';
 import '../data/location/position_source.dart';
+import '../data/notifications/flutter_local_notifier.dart';
+import '../data/notifications/notification_service.dart';
 import '../data/repository/weather_repository.dart';
 import '../data/settings/search_history_store.dart';
 import '../data/settings/settings_store.dart';
@@ -19,6 +21,7 @@ import '../domain/time/t01_time_base.dart';
 import 'city_notifier.dart';
 import 'consent_notifier.dart';
 import 'nearby_notifier.dart';
+import 'notification_notifier.dart';
 import 'search_history_notifier.dart';
 import 'cost_notifier.dart';
 import 'infra.dart';
@@ -155,3 +158,16 @@ final searchHistoryProvider =
 final nearbyProvider = NotifierProvider<NearbyNotifier, NearbyState>(
   NearbyNotifier.new,
 );
+
+// ---------------- P2-2 每日通知 ----------------
+
+/// 本地每日通知的实现（测试 override 成 `FakeNotifier`，不触发平台通道）。
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => FlutterLocalNotifier(),
+);
+
+/// 每日通知开关与排程（纯本地定时，无服务端推送）。
+final notificationProvider =
+    NotifierProvider<NotificationNotifier, NotificationState>(
+      NotificationNotifier.new,
+    );

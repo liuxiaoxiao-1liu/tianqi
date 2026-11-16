@@ -2,13 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/diagnostics/diagnostic_report.dart';
-import '../domain/cache_policy/c06_lru.dart';
-import '../domain/models/legal_consent.dart';
-import '../ui/strings.dart';
-import 'providers.dart';
+import '../../data/diagnostics/diagnostic_report.dart';
+import '../../domain/cache_policy/c06_lru.dart';
+import '../../domain/models/legal_consent.dart';
+import '../strings.dart';
+import '../../state/providers.dart';
 
 /// 采集运行时信息并拼成诊断包（P2-9）。
+///
+/// 放在 ui 层：需要把状态翻译成中文文案，而 state 层不能 import ui（E-08）。
 ///
 /// 只读、无副作用；不触碰缓存内容与坐标。
 Future<String> buildDiagnostics(WidgetRef ref) async {
