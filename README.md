@@ -1,0 +1,127 @@
+# 天气（tianqi）
+
+按 `docs/` 下 5 份设计文档（v1.0；v1.1 只增补写实场景层，算法编号未变）实现的 Android 天气 App：**71 条算法 + 9 条数据源路由算法**，Flutter 3.50 / Dart 3.14，本地优先、无账号、无遥测。
+
+**状态（2026-11-16）**：个人自用版已完成（M0–M5，版本 1.1.0+2），真机验收通过；上架项未做（release 签名、隐私政策页、帧率/TalkBack 实测），已知限制见 [06 §6](docs/06-实现与验收.md)。
+
+**v1.1 新增：写实场景背景**——主屏背景是 6 个天气章节 × 昼夜的实拍感整图 + 雨/雪/雾/雷叠加层，
+章节与浓度由已采集数据驱动（降水量、湿度、风向、昼夜）；前景明暗由素材「顶部文字区」的平均色算对比度
+决定（U-03），静态章节不跑动画，关闭开关即退回渐变。素材母版在 `design/source/`，用 `tool/build_assets.py`
+一键重建（`pack` 打包 / `palette` 生成配色表 / `verify` 校验）。
+
+> 设计文档：产品边界与架构 [`docs/设计文档.md`](docs/设计文档.md) · 接口契约 [`docs/02-接口与数据契约.md`](docs/02-接口与数据契约.md) · 算法手册上 [`docs/03-算法手册-数据与天气.md`](docs/03-算法手册-数据与天气.md) · 算法手册下 [`docs/04-算法手册-状态与交互.md`](docs/04-算法手册-状态与交互.md) · 数据源 [`docs/05-数据源选型与替换.md`](docs/05-数据源选型与替换.md)
+> 实现索引与验收记录：[`docs/06-实现与验收.md`](docs/06-实现与验收.md)
+
+## 数据源：和风天气（唯一）
+
+2026-11-15 决定**全量切换和风天气、不做第二源兜底**：预报（实况/逐小时/7 天）、官方中国国标 AQI、官方预警、分钟级降水、城市搜索全部来自和风。Open-Meteo 及其调试代理链路已删除。
+
+构建必须注入开发者专属 API Host 与 KEY（公共域名 `geoapi.qweather.com` 自 2026 年起已停用）：
+
+```bash
+cp tool/qweather.env.example tool/qweather.env   # 填 QWEATHER_HOST / QWEATHER_KEY（不入库）
+source tool/qweather.env
+flutter build apk --debug \
+  --dart-define=QWEATHER_HOST="$QWEATHER_HOST" \
+  --dart-define=QWEATHER_KEY="$QWEATHER_KEY"
+```
+
+未注入时 App 仍可启动，但角标显示「数据源未配置」——这是刻意 fail-fast，不再伪装成网络错误。
+
+真实接口冒烟（不参与 CI，会联网、消耗免费额度）：
+
+```bash
+dart run tool/smoke_qweather.dart
+```
+
+## 快速开始
+
+本机环境（已配置 `scripts/env.sh`，含国内镜像）：
+
+```bash
+source scripts/env.sh      # Flutter/Android PATH、PUB_HOSTED_URL=https://pub.flutter-io.cn
+flutter pub get
+flutter run                # 需要已连接的 Android 设备
+```
+
+质量门禁（对应设计文档 §8.4）：
+
+```bash
+scripts/check.sh           # E-08 依赖层次检测 + dart analyze 零告警 + flutter test
+scripts/build_release.sh   # release APK，按 ABI 拆分（E-01），自动读取 tool/qweather.env
+```
+
+## 素材管线（写实背景）
+
+```bash
+python3 tool/build_assets.py pack      # design/source/*.{webp,png} → assets/{scenes,overlays}/*.webp
+python3 tool/build_assets.py palette   # 采样顶部文字区平均色 → lib/ui/scene/scene_palette.g.dart
+python3 tool/build_assets.py verify    # 素材 / 配色表 一致性
+```
+
+改了素材就必须重跑 `pack` + `palette`：`flutter test` 里有三条对应用例（存在性、实际尺寸、平均色 ±6/255），
+漏跑会直接红。带水印的 AI 原始导出留在 `design/raw-export/`（已 gitignore）。
+
+## 目录结构
+
+```
+lib/
+├── core/        L0 零依赖：Clock / RandomProvider / Result / 单位类型 / SHA-1 / 启动埋点
+├── domain/      L1 纯函数算法（禁止 IO、Flutter、系统时钟）
+│   ├── models/  数据模型（不可变，带单位后缀字段名）
+│   ├── time/    T-01
+│   ├── weather/ W-01…W-16
+│   ├── aqi/     Q-01…Q-04
+│   ├── cache_policy/ C-01 C-02 C-06 C-07
+│   ├── policy/  C-05 C-08 C-09 C-10 C-11
+│   ├── search/  L-02 L-03 L-04 L-05 L-06 L-07 L-08
+│   ├── provider/ S-01…S-09（能力位、路由、降级、成本、双跑、映射、预警、切换、码表）
+│   ├── advice/  W-16 规则表
+│   ├── merge/   T-04
+│   ├── view/    ViewData 与一次性派生（渲染前算好，UI 不自算）
+│   └── geo/     haversine（L-02/L-03/L-08 共用一份实现）
+├── data/        L2 HTTP / 校验(T-03) / 缓存 / 仓库（SWR+去重+重试）/ 健康度 / 定位 / 设置
+│   ├── api/     qweather_api（v1 天气 + 空气质量 + 预警 + v7 分钟级 + GeoAPI）
+│   └── provider/ qweather_provider（唯一实现的 WeatherProvider）
+├── state/       L3 Riverpod Notifier：页面状态合成、城市、搜索、设置、刷新调度
+└── ui/          L4 主题（U-02/U-03）、绘制（U-01）、动效（U-04/U-08）、布局（U-06/U-07）、手势（U-09）
+    ├── theme/      令牌（W-03）、渐变（U-02）、对比度（U-03）
+    ├── paint/ motion/ layout/ gestures/    U-01/U-04/U-06/U-07/U-08/U-09
+    ├── scene/      写实场景层：素材索引 / 解码缓存 / 配色表（生成）/ 绘制 / 动画生命周期
+    ├── navigation/ 路由观察者（页面被盖住时停掉场景动画）
+    ├── strings.dart / material.dart / u05_budget.dart
+    ├── screens/    home / cities / search / settings / about
+    └── widgets/    预警条、AQI 卡、逐小时、7 天、建议、骨架、二级页统一壳…
+```
+
+依赖方向只能向下（core → domain → data → state → ui），由 `tool/layer_check.dart`（E-08）在 `scripts/check.sh` 本地门禁中强制（项目未接远端 CI）。
+
+## 数据源与合规
+
+| 项 | 现状 |
+|---|---|
+| 数据源 | 和风天气 QWeather（`data/provider/qweather_provider.dart` + `data/api/qweather_api.dart`），按量计费、明确可商用 |
+| 接入版本 | 天气/空气质量/预警用 **v1**（字段带单位与概率），分钟级用 **v7**（`/v7/minutely/5m`），城市搜索用 **GeoAPI v2** |
+| 能力位 | forecast/hourly/daily/minutely/alert/aqiCn/geocode 全部实现；预警/官方 AQI 不再降级 |
+| 署名 | 设置页/关于页按《注明来源》条款标注和风天气并附链接；预警保留原始发布机构与时间 |
+| 隐私 | 仅 `INTERNET` + `ACCESS_COARSE_LOCATION`；坐标只保存在本机（缓存快照 + `location:lastKnown` 48h），**不上传**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（2026-11-16 修正） |
+| 地理数据红线 | 不做本地城市库/索引（05 §9）；搜索只按用户查询实时请求，L-07 缓存 ≤50 条 |
+
+> ⚠️ 和风免费额度 5 万次/月，但**定时刷新一次约 6 次计费请求**（预报拆 3 个端点 + 预警 + AQI + 分钟级；定时器 force=true）→ 免费档约覆盖 9–35 DAU（前台 8h/天），1,000 DAU 约 ¥1,000–4,000/月；且 `RequestBudget` 100 次抓取/天会在 15min 档约 6.25h 后节流（实际 ≈150 次 HTTP/天）。预算与刷新间隔调档见 `docs/05` §5.2b。
+
+## 质量门禁现状
+
+- `dart analyze`：零告警
+- `flutter test`：1052 条用例全绿（含和风 v1 字段/单位映射、模型级 T-03 校验、预警/AQI/分钟级解码、写实场景的素材/配色/动画行为）
+- E-08 分层检查：通过（扫描 143 个文件，跳过生成代码）
+- domain 覆盖率 **93.7%**（E-06 要求 ≥90%），全仓库 79.2%
+- release 包体 **arm64 22.3MB / armv7 20.0MB**（E-01 预算 25MB/ABI）
+- 真机内存（冷启动 PSS）**写实 147.4MB / 渐变 140.5MB**（U-05 预算 170MB / 150MB）
+- 缓存 schema 升至 **v4**：换源后旧 Open-Meteo 缓存整体作废（首启丢一次缓存），无迁移代码
+
+真机已用真实凭证验收（首页/AQI/预警/中文搜索/冷启动）。验收细节与真机记录见 [`docs/06-实现与验收.md`](docs/06-实现与验收.md)。
+
+界面截图：[`docs/screenshots/`](docs/screenshots)——`50`–`54` 是 v1.1 写实场景（主屏/设置/城市/搜索/关掉背景的对照），
+`01`–`49` 是 v1.0 渐变期的功能路径基线。
+
+![写实场景：晴夜主屏（摄于 OnePlus PLR110，1272×2800）](docs/screenshots/50-scene-home-clear-night.png)

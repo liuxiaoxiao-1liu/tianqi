@@ -1,0 +1,127 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/clock.dart';
+import '../core/random.dart';
+import '../data/api/qweather_api.dart';
+import '../data/cache/cache_store.dart';
+import '../data/cache/key_value_store.dart';
+import '../data/health/provider_health.dart';
+import '../data/location/location_service.dart';
+import '../data/location/position_source.dart';
+import '../data/repository/weather_repository.dart';
+import '../data/settings/settings_store.dart';
+import '../domain/models/settings.dart';
+import '../domain/provider/weather_provider.dart';
+import '../domain/time/t01_time_base.dart';
+import 'city_notifier.dart';
+import 'infra.dart';
+import 'search_notifier.dart';
+import 'settings_notifier.dart';
+import 'weather_notifier.dart';
+
+/// 全局 Provider 图。
+final factoryProvider = Provider<ProviderFactory>(
+  (ref) => const ProviderFactory(),
+);
+
+final clockProvider = Provider<Clock>(
+  (ref) => ref.watch(factoryProvider).clock(),
+);
+
+final randomProvider = Provider<RandomProvider>(
+  (ref) => ref.watch(factoryProvider).random(),
+);
+
+final timeBaseProvider = Provider<TimeBase>(
+  (ref) => ref.watch(factoryProvider).timeBase(),
+);
+
+final keyValueStoreProvider = Provider<KeyValueStore>(
+  (ref) => ref.watch(factoryProvider).keyValueStore(),
+);
+
+final cacheStoreProvider = Provider<CacheStore>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .cacheStore(
+        store: ref.watch(keyValueStoreProvider),
+        clock: ref.watch(clockProvider),
+      ),
+);
+
+/// 和风天气客户端（唯一数据源：天气 + 搜索；未配置时为 null）。
+final qweatherApiProvider = Provider<QWeatherApi?>(
+  (ref) => ref.watch(factoryProvider).qweatherApi(),
+);
+
+final providerHealthProvider = Provider<ProviderHealthTracker>(
+  (ref) => ref.watch(factoryProvider).health(),
+);
+
+/// 可替换的数据源（测试注入假 provider，不 mock 网络库内部）。
+final weatherProviderProvider = Provider<WeatherProvider>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .weatherProvider(
+        api: ref.watch(qweatherApiProvider),
+        timeBase: ref.watch(timeBaseProvider),
+      ),
+);
+
+final repositoryProvider = Provider<WeatherRepository>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .repository(
+        provider: ref.watch(weatherProviderProvider),
+        cache: ref.watch(cacheStoreProvider),
+        clock: ref.watch(clockProvider),
+        health: ref.watch(providerHealthProvider),
+        qweather: ref.watch(qweatherApiProvider),
+      ),
+);
+
+final positionSourceProvider = Provider<PositionSource>(
+  (ref) => ref.watch(factoryProvider).positionSource(),
+);
+
+final locationServiceProvider = Provider<LocationService>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .locationService(
+        source: ref.watch(positionSourceProvider),
+        store: ref.watch(keyValueStoreProvider),
+        clock: ref.watch(clockProvider),
+      ),
+);
+
+final settingsStoreProvider = Provider<SettingsStore>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .settingsStore(ref.watch(keyValueStoreProvider)),
+);
+
+final cityStoreProvider = Provider<CityStore>(
+  (ref) =>
+      ref.watch(factoryProvider).cityStore(ref.watch(keyValueStoreProvider)),
+);
+
+// ---------------- 业务 Notifier ----------------
+
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
+
+final cityListProvider = NotifierProvider<CityNotifier, CityListState>(
+  CityNotifier.new,
+);
+
+final weatherNotifierProvider = NotifierProvider<WeatherNotifier, WeatherState>(
+  WeatherNotifier.new,
+);
+
+/// 对外主入口：主屏状态（UI 只读这里）。
+final weatherStateProvider = weatherNotifierProvider;
+
+final searchProvider = NotifierProvider<SearchNotifier, SearchState>(
+  SearchNotifier.new,
+);
