@@ -64,6 +64,12 @@ abstract final class UiStrings {
   static const String copyLinkSuccess = '已复制链接';
   static const String viewingNow = '当前查看';
   static const String costNoticePrefix = '数据预算提示';
+  static const String share = '分享';
+  static const String sharePreviewTitle = '分享这张天气卡片';
+  static const String shareFailed = '当前设备没有可用的分享面板';
+  static const String sharePrivacyNote = '卡片只包含城市、温度与天气，不含任何定位坐标。';
+  static const String shareCardFooter =
+      '数据来源：和风天气 QWeather ｜ 晴岚天气 · 本地优先，无账号无广告';
 
   // 致命错误页
   static const String fatalTitle = '暂时拿不到天气';

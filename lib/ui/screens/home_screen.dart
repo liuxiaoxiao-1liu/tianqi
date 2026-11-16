@@ -23,6 +23,7 @@ import '../../state/weather_notifier.dart';
 import 'cities_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
+import 'share_sheet.dart';
 import '../widgets/advice_bar.dart';
 import '../widgets/alert_banner.dart';
 import '../widgets/aqi_card.dart';
@@ -292,6 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
           onOpenCities: _openCities,
           onOpenSearch: _openSearch,
           onOpenSettings: _openSettings,
+          onShare: view == null ? null : () => showShareSheet(context, view),
         ),
       ),
     );
@@ -506,6 +508,7 @@ class _HomeHeader extends StatelessWidget {
     required this.onOpenCities,
     required this.onOpenSearch,
     required this.onOpenSettings,
+    this.onShare,
   });
 
   final String cityName;
@@ -515,6 +518,9 @@ class _HomeHeader extends StatelessWidget {
   final VoidCallback onOpenCities;
   final VoidCallback onOpenSearch;
   final VoidCallback onOpenSettings;
+
+  /// 有数据时才有分享入口（骨架/错误页没有可分享的内容）。
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -598,6 +604,15 @@ class _HomeHeader extends StatelessWidget {
                 foreground: foreground,
                 onPressed: onOpenSearch,
               ),
+              if (onShare != null) ...<Widget>[
+                const SizedBox(width: UiSpacing.xs),
+                _GlassHeaderButton(
+                  tooltip: UiStrings.share,
+                  icon: Icons.ios_share,
+                  foreground: foreground,
+                  onPressed: onShare!,
+                ),
+              ],
               const SizedBox(width: UiSpacing.xs),
               _GlassHeaderButton(
                 tooltip: UiStrings.settingsTitle,
