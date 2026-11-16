@@ -21,6 +21,7 @@ PageState composePageState({
   final aqi = statuses[SourceKind.aqi] ?? SourceStatus.absent;
   final minutely = statuses[SourceKind.minutely] ?? SourceStatus.absent;
   final alerts = statuses[SourceKind.alerts] ?? SourceStatus.absent;
+  final indices = statuses[SourceKind.indices] ?? SourceStatus.absent;
 
   var degraded = data?.degraded ?? const DegradedFlags();
 
@@ -55,6 +56,9 @@ PageState composePageState({
   }
   if (alerts == SourceStatus.error) {
     degraded = degraded.add(DegradedFlag.alerts);
+  }
+  if (indices == SourceStatus.error) {
+    degraded = degraded.add(DegradedFlag.indices);
   }
   final anyStale = statuses.values.any((s) => s == SourceStatus.stale);
   if (anyStale) {

@@ -1,5 +1,6 @@
 import 'air_quality.dart';
 import 'forecast_data.dart';
+import 'life_index.dart';
 import 'location.dart';
 import 'minutely_point.dart';
 import 'weather_alert.dart';
@@ -36,6 +37,7 @@ class Snapshot {
     this.minutely,
     this.aqi,
     this.alerts,
+    this.indices,
   });
 
   final int schemaVersion;
@@ -46,6 +48,9 @@ class Snapshot {
   final Section<AirQuality>? aqi;
   final Section<List<WeatherAlert>>? alerts;
 
+  /// 生活指数（P2-4）：和风 indices 接口，缺失不影响主屏。
+  final Section<List<LifeIndex>>? indices;
+
   Snapshot copyWith({
     int? schemaVersion,
     String? key,
@@ -54,6 +59,7 @@ class Snapshot {
     Section<List<MinutelyPoint>>? minutely,
     Section<AirQuality>? aqi,
     Section<List<WeatherAlert>>? alerts,
+    Section<List<LifeIndex>>? indices,
   }) => Snapshot(
     schemaVersion: schemaVersion ?? this.schemaVersion,
     key: key ?? this.key,
@@ -62,6 +68,7 @@ class Snapshot {
     minutely: minutely ?? this.minutely,
     aqi: aqi ?? this.aqi,
     alerts: alerts ?? this.alerts,
+    indices: indices ?? this.indices,
   );
 
   /// 缓存序列化（02 §8）：存**原始字段名**，时间一律 int64 秒。
@@ -86,6 +93,11 @@ class Snapshot {
         'fetchedAt': alerts!.fetchedAt,
         'data': alerts!.data.map((a) => a.toJson()).toList(),
       },
+    if (indices != null)
+      'indices': {
+        'fetchedAt': indices!.fetchedAt,
+        'data': indices!.data.map((i) => i.toJson()).toList(),
+      },
   };
 
   static Snapshot fromCacheJson(Map<String, dynamic> json) {
@@ -93,6 +105,7 @@ class Snapshot {
     final minutelyJson = json['minutely'] as Map<String, dynamic>?;
     final aqiJson = json['aqi'] as Map<String, dynamic>?;
     final alertsJson = json['alerts'] as Map<String, dynamic>?;
+    final indicesJson = json['indices'] as Map<String, dynamic>?;
 
     return Snapshot(
       schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 0,
@@ -129,6 +142,15 @@ class Snapshot {
                   .map((e) => WeatherAlert.fromJson(e as Map<String, dynamic>))
                   .toList(),
               fetchedAt: (alertsJson['fetchedAt'] as num).toInt(),
+            ),
+      indices: indicesJson == null
+          ? null
+          : Section<List<LifeIndex>>(
+              data: (indicesJson['data'] as List<dynamic>)
+                  .map((e) => LifeIndex.fromJson(e as Map<String, dynamic>))
+                  .whereType<LifeIndex>()
+                  .toList(),
+              fetchedAt: (indicesJson['fetchedAt'] as num).toInt(),
             ),
     );
   }

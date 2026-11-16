@@ -6,6 +6,7 @@ import '../../domain/models/forecast_data.dart';
 import '../../domain/models/geo_point.dart';
 import '../../domain/models/geocandidate.dart';
 import '../../domain/models/hour_point.dart';
+import '../../domain/models/life_index.dart';
 import '../../domain/models/minutely_point.dart';
 import '../../domain/models/weather_alert.dart';
 import '../../domain/provider/s06_mapping.dart';
@@ -235,6 +236,13 @@ class QWeatherApi {
     }
   }
 
+  /// 生活指数：v7 `/v7/indices/1d?location={lon},{lat}&type=0`（0 = 全部类型）。
+  Uri indicesUri(GeoPoint p, {String type = '0'}) => _uri('/v7/indices/1d', {
+    'location': '${p.lon},${p.lat}',
+    'type': type,
+    'lang': 'zh',
+  });
+
   /// 预警：v1 `weatheralert/current`；无预警时 `metadata.zeroResult == true`。
   Future<Result<List<WeatherAlert>>> fetchAlerts(GeoPoint p) async {
     final result = await _get(alertUri(p));
@@ -244,6 +252,30 @@ class QWeatherApi {
       return Ok(decodeAlerts(json));
     } catch (e) {
       return Err<List<WeatherAlert>>(
+        AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
+      );
+    }
+  }
+
+  /// 生活指数：type=0 一次拿全部类型；404/无数据按「空」处理（部分地区无指数服务）。
+  Future<Result<List<LifeIndex>>> fetchIndices(GeoPoint p) async {
+    final result = await _get(indicesUri(p));
+    final json = result.valueOrNull;
+    if (json == null) return Err<List<LifeIndex>>(result.errorOrNull!);
+
+    final code = json['code']?.toString() ?? '';
+    if (code == '204' || code == '404') {
+      return const Ok<List<LifeIndex>>(<LifeIndex>[]);
+    }
+    if (code != '200') {
+      return Err<List<LifeIndex>>(
+        qweatherErrorForCode(code, body: json['message']?.toString()),
+      );
+    }
+    try {
+      return Ok<List<LifeIndex>>(decodeIndices(json));
+    } catch (e) {
+      return Err<List<LifeIndex>>(
         AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
       );
     }
@@ -575,6 +607,22 @@ class QWeatherApi {
       );
     }
     return out;
+  }
+
+  /// 生活指数：过滤掉读不出意思的条目；按类型码排序保证列表稳定。
+  static List<LifeIndex> decodeIndices(Map<String, dynamic> json) {
+    final list = (json['daily'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(LifeIndex.fromJson)
+        .whereType<LifeIndex>()
+        .where((i) => i.isUsable)
+        .toList();
+    list.sort((a, b) {
+      final ai = int.tryParse(a.type) ?? 99;
+      final bi = int.tryParse(b.type) ?? 99;
+      return ai.compareTo(bi);
+    });
+    return list;
   }
 
   /// 分钟级：5 分钟粒度 → 内部 15 分钟粒度（W-14 按 900s 步长设计）。

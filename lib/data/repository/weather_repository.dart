@@ -9,6 +9,7 @@ import '../../domain/models/air_quality.dart';
 import '../../domain/models/forecast_data.dart';
 import '../../domain/models/geo_point.dart';
 import '../../domain/models/geocandidate.dart';
+import '../../domain/models/life_index.dart';
 import '../../domain/models/location.dart';
 import '../../domain/models/minutely_point.dart';
 import '../../domain/models/snapshot.dart';
@@ -195,6 +196,50 @@ class WeatherRepository {
     yield* swrStream<AirQuality>(
       cached: cached,
       kind: TtlKind.aqi,
+      now: now,
+      fetch: fetch,
+      force: force,
+    );
+  }
+
+  /// 生活指数（P2-4）：独立分区，失败只隐藏卡片，不影响主屏。
+  Stream<SwrEvent<List<LifeIndex>>> watchIndices(
+    Location loc, {
+    bool force = false,
+  }) async* {
+    final key = cacheKeyFor(loc);
+    final snapshot = await cache.read(key);
+    final cached = snapshot?.indices;
+    final now = clock.now();
+
+    Future<Result<Section<List<LifeIndex>>>> fetch() =>
+        _withRetry<Section<List<LifeIndex>>>(
+          key: 'indices:$key',
+          capability: Capability.indices,
+          fetch: () async {
+            final data = await provider.fetchIndices(
+              GeoPoint(loc.lat, loc.lon),
+            );
+            return Section<List<LifeIndex>>(
+              data: data,
+              fetchedAt: clock.now(),
+            );
+          },
+          onSuccess: (section) async {
+            final base =
+                await cache.read(key) ??
+                Snapshot(
+                  schemaVersion: kCacheSchemaVersion,
+                  key: key,
+                  location: loc,
+                );
+            await cache.write(base.copyWith(indices: section));
+          },
+        );
+
+    yield* swrStream<List<LifeIndex>>(
+      cached: cached,
+      kind: TtlKind.indices,
       now: now,
       fetch: fetch,
       force: force,

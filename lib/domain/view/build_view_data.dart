@@ -9,6 +9,7 @@ import '../models/air_quality.dart';
 import '../models/day_point.dart';
 import '../models/forecast_data.dart';
 import '../models/hour_point.dart';
+import '../models/life_index.dart';
 import '../models/location.dart';
 import '../models/minutely_point.dart';
 import '../models/settings.dart';
@@ -44,6 +45,7 @@ ViewData buildViewData({
   Section<AirQuality>? aqi,
   Section<List<MinutelyPoint>>? minutely,
   List<WeatherAlert> alerts = const [],
+  Section<List<LifeIndex>>? indices,
   DegradedFlags degraded = const DegradedFlags(),
   UiCapabilities? capabilities,
 }) {
@@ -346,6 +348,18 @@ ViewData buildViewData({
     alertOverflow = merged.overflowCount;
   }
 
+  // 生活指数（P2-4）：源给了就展示；没给就保持空，W-16 建议仍是兜底。
+  final lifeIndexes = <LifeIndexView>[
+    for (final item in (indices?.data ?? const <LifeIndex>[]))
+      if (item.isUsable)
+        LifeIndexView(
+          name: item.name,
+          category: item.category,
+          text: item.text,
+          isStrong: item.isStrong,
+        ),
+  ];
+
   // 建议（W-16）
   final advice = buildAdvice(
     AdviceInput(
@@ -395,6 +409,7 @@ ViewData buildViewData({
     minutelyLabel: minutelyLabel,
     aqi: aqiView,
     alerts: alertViews,
+    indices: lifeIndexes,
     alertOverflow: alertOverflow,
     dateHeader: fmt.dateHeader(now, tz, timeBase),
     isStale:

@@ -2,6 +2,7 @@ import '../../core/result.dart';
 import '../../domain/models/air_quality.dart';
 import '../../domain/models/forecast_data.dart';
 import '../../domain/models/geo_point.dart';
+import '../../domain/models/life_index.dart';
 import '../../domain/models/minutely_point.dart';
 import '../../domain/models/weather_alert.dart';
 import '../../domain/provider/capability.dart';
@@ -33,6 +34,7 @@ class QWeatherProvider implements WeatherProvider {
     Capability.alert,
     Capability.aqiCn,
     Capability.geocode,
+    Capability.indices,
   });
 
   static const ProviderDescriptor _descriptor = ProviderDescriptor(
@@ -99,6 +101,15 @@ class QWeatherProvider implements WeatherProvider {
   Future<List<WeatherAlert>> fetchAlerts(GeoPoint p) async {
     final client = _requireApi();
     final result = await client.fetchAlerts(p);
+    final value = result.valueOrNull;
+    if (value == null) throw ProviderFailure(result.errorOrNull!);
+    return value;
+  }
+
+  @override
+  Future<List<LifeIndex>> fetchIndices(GeoPoint p) async {
+    final client = _requireApi();
+    final result = await client.fetchIndices(p);
     final value = result.valueOrNull;
     if (value == null) throw ProviderFailure(result.errorOrNull!);
     return value;

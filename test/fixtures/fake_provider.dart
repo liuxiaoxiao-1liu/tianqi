@@ -3,6 +3,7 @@ import 'package:tianqi/core/result.dart';
 import 'package:tianqi/domain/models/air_quality.dart';
 import 'package:tianqi/domain/models/forecast_data.dart';
 import 'package:tianqi/domain/models/geo_point.dart';
+import 'package:tianqi/domain/models/life_index.dart';
 import 'package:tianqi/domain/models/minutely_point.dart';
 import 'package:tianqi/domain/models/weather_alert.dart';
 import 'package:tianqi/domain/provider/capability.dart';
@@ -14,10 +15,12 @@ class FakeWeatherProvider implements WeatherProvider {
     this.aqi,
     this.minutely = const [],
     this.alerts = const [],
+    this.indices = const [],
     this.forecastError,
     this.aqiError,
     this.minutelyError,
     this.alertsError,
+    this.indicesError,
     this.delay,
   });
 
@@ -25,12 +28,14 @@ class FakeWeatherProvider implements WeatherProvider {
   AirQuality? aqi;
   List<MinutelyPoint> minutely;
   List<WeatherAlert> alerts;
+  List<LifeIndex> indices;
 
   /// 非 null 时抛出 ProviderFailure（模拟 T-03 反例 / 网络失败）。
   AppError? forecastError;
   AppError? aqiError;
   AppError? minutelyError;
   AppError? alertsError;
+  AppError? indicesError;
 
   /// 用于 single-flight 并发测试：非 null 时先 await 它。
   Future<void>? delay;
@@ -39,6 +44,7 @@ class FakeWeatherProvider implements WeatherProvider {
   int aqiCalls = 0;
   int minutelyCalls = 0;
   int alertCalls = 0;
+  int indicesCalls = 0;
 
   static const CapabilitySet _caps = CapabilitySet({
     Capability.forecast,
@@ -48,6 +54,7 @@ class FakeWeatherProvider implements WeatherProvider {
     Capability.alert,
     Capability.aqiCn,
     Capability.geocode,
+    Capability.indices,
   });
 
   static const ProviderDescriptor _descriptor = ProviderDescriptor(
@@ -98,6 +105,14 @@ class FakeWeatherProvider implements WeatherProvider {
     if (delay != null) await delay;
     if (aqiError != null) throw ProviderFailure(aqiError!);
     return aqi;
+  }
+
+  @override
+  Future<List<LifeIndex>> fetchIndices(GeoPoint p) async {
+    indicesCalls++;
+    if (delay != null) await delay;
+    if (indicesError != null) throw ProviderFailure(indicesError!);
+    return indices;
   }
 
   @override

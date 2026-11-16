@@ -1,6 +1,7 @@
 import '../../core/result.dart';
 import '../models/air_quality.dart';
 import '../models/forecast_data.dart';
+import '../models/life_index.dart';
 import '../models/minutely_point.dart';
 import '../models/snapshot.dart';
 import '../models/weather_alert.dart';
@@ -17,6 +18,7 @@ class PartialMergeInput {
     this.minutely,
     this.alerts,
     this.cachedAlerts,
+    this.indices,
   });
 
   final Result<Section<ForecastData>> forecast;
@@ -30,6 +32,9 @@ class PartialMergeInput {
   final Result<Section<List<WeatherAlert>>>? alerts;
 
   final Section<List<WeatherAlert>>? cachedAlerts;
+
+  /// null = 源不支持生活指数（能力位缺失），不视为失败。
+  final Result<Section<List<LifeIndex>>>? indices;
 }
 
 PageData mergePartial(PartialMergeInput input) {
@@ -78,11 +83,23 @@ PageData mergePartial(PartialMergeInput input) {
     alerts = input.cachedAlerts;
   }
 
+  // ---- 生活指数（失败 → 卡片隐藏；W-16 建议仍在）----
+  Section<List<LifeIndex>>? indices;
+  final indicesResult = input.indices;
+  if (indicesResult != null) {
+    if (indicesResult.isOk) {
+      indices = indicesResult.valueOrNull;
+    } else {
+      degraded = degraded.add(DegradedFlag.indices);
+    }
+  }
+
   return PageData(
     forecast: forecast,
     aqi: aqi,
     minutely: minutely,
     alerts: alerts,
+    indices: indices,
     degraded: degraded,
   );
 }

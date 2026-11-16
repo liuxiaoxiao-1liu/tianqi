@@ -151,6 +151,25 @@ class AqiRealtimeView {
   final String windowLabel;
 }
 
+/// 生活指数（P2-4）渲染数据。
+class LifeIndexView {
+  const LifeIndexView({
+    required this.name,
+    required this.category,
+    required this.text,
+    required this.isStrong,
+  });
+
+  final String name;
+  final String category;
+
+  /// 官方建议正文（可能为空）。
+  final String text;
+
+  /// 等级较高（≥4），UI 用强调色。
+  final bool isStrong;
+}
+
 /// 预警条渲染数据。
 class AlertView {
   const AlertView({
@@ -203,6 +222,7 @@ class ViewData {
     this.minutelyLabel,
     this.aqi,
     this.alerts = const [],
+    this.indices = const [],
     this.alertOverflow = 0,
     this.dateHeader = '',
     this.isStale = false,
@@ -239,6 +259,9 @@ class ViewData {
   final String? minutelyLabel;
   final AqiView? aqi;
   final List<AlertView> alerts;
+
+  /// 生活指数（源缺失时为空 → 卡片整块不渲染）。
+  final List<LifeIndexView> indices;
   final int alertOverflow;
   final String dateHeader;
 

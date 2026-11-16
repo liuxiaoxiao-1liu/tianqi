@@ -32,6 +32,7 @@ import '../widgets/degraded_badge.dart';
 import '../widgets/error_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/hourly_strip.dart';
+import '../widgets/life_index_card.dart';
 import '../widgets/metrics_grid.dart';
 import '../widgets/minutely_bar.dart';
 import '../widgets/section_title.dart';
@@ -450,6 +451,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
               ),
               SizedBox(height: gap),
               AdviceBar(advice: view.advice, foreground: foreground),
+              if (view.indices.isNotEmpty) ...<Widget>[
+                SizedBox(height: gap),
+                LifeIndexCard(items: view.indices, foreground: foreground),
+              ],
               SizedBox(height: policy.gap(UiSpacing.xxl)),
             ]),
           ),

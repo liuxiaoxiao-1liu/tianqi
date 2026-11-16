@@ -59,4 +59,4 @@ class PageState {
 }
 
 /// 三类数据源（C-09：只有 forecast 是致命项）。
-enum SourceKind { forecast, aqi, minutely, alerts }
+enum SourceKind { forecast, aqi, minutely, alerts, indices }

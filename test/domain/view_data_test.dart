@@ -7,6 +7,7 @@ import 'package:tianqi/core/units.dart';
 import 'package:tianqi/domain/cache_policy/c01_cache_key.dart';
 import 'package:tianqi/domain/models/air_quality.dart';
 import 'package:tianqi/domain/models/forecast_data.dart';
+import 'package:tianqi/domain/models/life_index.dart';
 import 'package:tianqi/domain/models/location.dart';
 import 'package:tianqi/domain/models/minutely_point.dart';
 import 'package:tianqi/domain/models/settings.dart';
@@ -49,6 +50,7 @@ ViewData build({
   Section<AirQuality>? aqi,
   Section<List<MinutelyPoint>>? minutely,
   List<WeatherAlert> alerts = const [],
+  Section<List<LifeIndex>>? indices,
   DegradedFlags degraded = const DegradedFlags(),
   UiCapabilities? capabilities,
   AppSettings settings = const AppSettings(),
@@ -65,6 +67,7 @@ ViewData build({
     aqi: aqi,
     minutely: minutely,
     alerts: alerts,
+    indices: indices,
     degraded: degraded,
     capabilities: capabilities,
   );
@@ -72,6 +75,39 @@ ViewData build({
 
 void main() {
   setUpAll(tzdata.initializeTimeZones);
+
+  group('P2-4 生活指数', () {
+    test('有指数 → 映射为渲染数据，等级 ≥4 标记强调', () {
+      final v = build(
+        indices: Section<List<LifeIndex>>(
+          data: const <LifeIndex>[
+            LifeIndex(type: '1', name: '运动', level: 3, category: '较适宜', text: '天气不错'),
+            LifeIndex(type: '2', name: '洗车', level: 5, category: '适宜'),
+          ],
+          fetchedAt: kNow,
+        ),
+      );
+      expect(v.indices, hasLength(2));
+      expect(v.indices.first.name, '运动');
+      expect(v.indices.first.category, '较适宜');
+      expect(v.indices.first.text, '天气不错');
+      expect(v.indices.first.isStrong, isFalse);
+      expect(v.indices.last.isStrong, isTrue);
+    });
+
+    test('无指数 / 空列表 → 空（卡片整块不渲染，不是空壳）', () {
+      expect(build().indices, isEmpty);
+      expect(
+        build(
+          indices: Section<List<LifeIndex>>(
+            data: const <LifeIndex>[],
+            fetchedAt: kNow,
+          ),
+        ).indices,
+        isEmpty,
+      );
+    });
+  });
 
   group('主屏基础字段', () {
     test('城市名 / 温度 / 体感 / 天气文案 / 今日高低温', () {

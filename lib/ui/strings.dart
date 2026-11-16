@@ -39,6 +39,7 @@ abstract final class UiStrings {
   static const String aqiShowPollutants = '查看污染物';
   static const String aqiHidePollutants = '收起污染物';
   static const String adviceTitle = '今日建议';
+  static const String lifeIndexTitle = '生活指数';
   static const String stableWeather = '天气平稳，按日常安排即可';
   static const String minutelyTitle = '未来 1 小时降水';
   static const String metricsTitle = '指标';

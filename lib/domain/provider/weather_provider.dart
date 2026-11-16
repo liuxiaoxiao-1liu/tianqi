@@ -2,6 +2,7 @@ import '../../core/result.dart';
 import '../models/air_quality.dart';
 import '../models/forecast_data.dart';
 import '../models/geo_point.dart';
+import '../models/life_index.dart';
 import '../models/minutely_point.dart';
 import '../models/weather_alert.dart';
 import 'capability.dart';
@@ -83,4 +84,7 @@ abstract class WeatherProvider {
   Future<AirQuality?> fetchAqi(GeoPoint p);
 
   Future<List<WeatherAlert>> fetchAlerts(GeoPoint p);
+
+  /// 生活指数（P2-4）。源不支持时返回空列表，不抛异常。
+  Future<List<LifeIndex>> fetchIndices(GeoPoint p);
 }
