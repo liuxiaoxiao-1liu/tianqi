@@ -78,7 +78,23 @@ has docs/10-第三方依赖与SDK清单.md "ACCESS_NETWORK_STATE" "依赖清单�
 has docs/10-第三方依赖与SDK清单.md "VIBRATE" "依赖清单写明震动权限"
 has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"
 
-echo "== 5. 测试规模与文档 =="
+echo "== 5. 规模与依赖 =="
+actual_deps=$(awk '/^dependencies:/{f=1;next} /^dev_dependencies:/{f=0} f && /^  [a-z_0-9]+:/ && $1 != "flutter:" {c++} END{print c+0}' pubspec.yaml)
+doc_deps=$(grep -oE "运行时依赖（[0-9]+ 个）" docs/10-第三方依赖与SDK清单.md | grep -oE "[0-9]+" | head -1)
+if [[ "$actual_deps" == "$doc_deps" ]]; then
+  ok "依赖数量与实际一致（$actual_deps 个）"
+else
+  bad "依赖数量不一致：pubspec=$actual_deps，docs/10=$doc_deps"
+fi
+
+actual_lib=$(find lib -name '*.dart' | wc -l | tr -d ' ')
+if grep -qE "lib/ $actual_lib 个 Dart 文件" docs/06-实现与验收.md; then
+  ok "lib 文件数一致（$actual_lib）"
+else
+  bad "docs/06 的 lib 文件数不是 $actual_lib"
+fi
+
+echo "== 6. 测试规模与文档 =="
 actual_files=$(find test -name '*_test.dart' | wc -l | tr -d ' ')
 if grep -qE "$actual_files 个测试文件" docs/06-实现与验收.md; then
   ok "docs/06 的测试文件数（$actual_files）与实际一致"
