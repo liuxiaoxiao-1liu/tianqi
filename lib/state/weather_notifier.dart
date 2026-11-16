@@ -73,6 +73,8 @@ class _ComposeArgs {
     required this.alertsStatus,
     required this.indices,
     required this.indicesStatus,
+    required this.aqiTrend,
+    required this.aqiTrendStatus,
     required this.refreshing,
     required this.clockNow,
     this.error,
@@ -90,6 +92,8 @@ class _ComposeArgs {
   final SourceStatus alertsStatus;
   final Section<List<LifeIndex>>? indices;
   final SourceStatus indicesStatus;
+  final Section<List<AqiHourPoint>>? aqiTrend;
+  final SourceStatus aqiTrendStatus;
   final bool refreshing;
   final AppError? error;
   final int clockNow;
@@ -192,6 +196,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
     final cachedMinutely = snapshot?.minutely;
     final cachedAlerts = snapshot?.alerts;
     final cachedIndices = snapshot?.indices;
+    final cachedAqiTrend = snapshot?.aqiTrend;
 
     if (cachedForecast != null) {
       _emit(
@@ -210,6 +215,10 @@ class WeatherNotifier extends Notifier<WeatherState> {
             : SourceStatus.stale,
         indices: cachedIndices,
         indicesStatus: cachedIndices == null
+            ? SourceStatus.absent
+            : SourceStatus.stale,
+        aqiTrend: cachedAqiTrend,
+        aqiTrendStatus: cachedAqiTrend == null
             ? SourceStatus.absent
             : SourceStatus.stale,
         refreshing: true,
@@ -268,6 +277,10 @@ class WeatherNotifier extends Notifier<WeatherState> {
         indicesStatus: cachedIndices == null
             ? SourceStatus.absent
             : SourceStatus.stale,
+        aqiTrend: cachedAqiTrend,
+        aqiTrendStatus: cachedAqiTrend == null
+            ? SourceStatus.absent
+            : SourceStatus.stale,
         refreshing: true,
         error: lastError,
       );
@@ -288,11 +301,13 @@ class WeatherNotifier extends Notifier<WeatherState> {
     final tailResults = await Future.wait<dynamic>(<Future<dynamic>>[
       _collect<List<WeatherAlert>>(repo.watchAlerts(loc, force: force)),
       _collect<List<LifeIndex>>(repo.watchIndices(loc, force: force)),
+      _collect<List<AqiHourPoint>>(repo.watchAqiTrend(loc, force: force)),
     ]);
     if (token != _loadToken) return;
 
     final alertsResult = tailResults[0] as _Collected<List<WeatherAlert>>;
     final indicesResult = tailResults[1] as _Collected<List<LifeIndex>>;
+    final aqiTrendResult = tailResults[2] as _Collected<List<AqiHourPoint>>;
 
     state = _compose(
       loc: loc,
@@ -308,13 +323,16 @@ class WeatherNotifier extends Notifier<WeatherState> {
           : alertsResult.status,
       indices: indicesResult.section,
       indicesStatus: indicesResult.status,
+      aqiTrend: aqiTrendResult.section,
+      aqiTrendStatus: aqiTrendResult.status,
       refreshing: false,
       error:
           lastError ??
           aqiResult.error ??
           minutelyResult.error ??
           alertsResult.error ??
-          indicesResult.error,
+          indicesResult.error ??
+          aqiTrendResult.error,
       clockNow: clock.now(),
       snapshot: snapshot,
     );
@@ -359,6 +377,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
     required SourceStatus alertsStatus,
     required Section<List<LifeIndex>>? indices,
     required SourceStatus indicesStatus,
+    required Section<List<AqiHourPoint>>? aqiTrend,
+    required SourceStatus aqiTrendStatus,
     required bool refreshing,
     AppError? error,
   }) {
@@ -374,6 +394,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
       alertsStatus: alertsStatus,
       indices: indices,
       indicesStatus: indicesStatus,
+      aqiTrend: aqiTrend,
+      aqiTrendStatus: aqiTrendStatus,
       refreshing: refreshing,
       error: error,
       clockNow: ref.read(clockProvider).now(),
@@ -397,6 +419,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
       alertsStatus: args.alertsStatus,
       indices: args.indices,
       indicesStatus: args.indicesStatus,
+      aqiTrend: args.aqiTrend,
+      aqiTrendStatus: args.aqiTrendStatus,
       refreshing: args.refreshing,
       error: args.error,
       clockNow: ref.read(clockProvider).now(),
@@ -416,6 +440,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
     required SourceStatus alertsStatus,
     required Section<List<LifeIndex>>? indices,
     required SourceStatus indicesStatus,
+    required Section<List<AqiHourPoint>>? aqiTrend,
+    required SourceStatus aqiTrendStatus,
     required bool refreshing,
     AppError? error,
     required int clockNow,
@@ -433,6 +459,8 @@ class WeatherNotifier extends Notifier<WeatherState> {
       alertsStatus: alertsStatus,
       indices: indices,
       indicesStatus: indicesStatus,
+      aqiTrend: aqiTrend,
+      aqiTrendStatus: aqiTrendStatus,
       refreshing: refreshing,
       error: error,
       clockNow: clockNow,
@@ -445,6 +473,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
       SourceKind.minutely: minutelyStatus,
       SourceKind.alerts: alertsStatus,
       SourceKind.indices: indicesStatus,
+      SourceKind.aqiTrend: aqiTrendStatus,
     };
 
     // T-04 部分成功合并：只有 forecast 是致命项。
@@ -488,6 +517,15 @@ class WeatherNotifier extends Notifier<WeatherState> {
             indices == null ? null : Ok<Section<List<LifeIndex>>>(indices),
           _ => null,
         },
+        aqiTrend: switch (aqiTrendStatus) {
+          SourceStatus.error => Err<Section<List<AqiHourPoint>>>(
+            error ?? const AppError(kind: ErrorKind.unknown),
+          ),
+          SourceStatus.fresh || SourceStatus.stale => aqiTrend == null
+              ? null
+              : Ok<Section<List<AqiHourPoint>>>(aqiTrend),
+          _ => null,
+        },
       ),
     );
 
@@ -505,6 +543,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
       minutely: pageData.minutely,
       alerts: pageData.alerts,
       indices: pageData.indices,
+      aqiTrend: pageData.aqiTrend,
       degraded: pageData.degraded.addAll(page.degraded.values),
     );
 
@@ -521,6 +560,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
         minutely: mergedData.minutely,
         alerts: mergedData.alerts?.data ?? const [],
         indices: mergedData.indices,
+        aqiTrend: mergedData.aqiTrend,
         degraded: mergedData.degraded,
         capabilities: null,
       );

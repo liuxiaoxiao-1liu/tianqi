@@ -35,6 +35,7 @@ class _AqiCardState extends State<AqiCard> {
         : UiStrings.aqiWindow;
     final canExpand = aqi.items.isNotEmpty;
     final realtime = aqi.realtime;
+    final trend = aqi.trend;
 
     return GlassCard(
       foreground: foreground,
@@ -152,6 +153,10 @@ class _AqiCardState extends State<AqiCard> {
               ],
             ),
           ],
+          if (trend != null) ...<Widget>[
+            const SizedBox(height: UiSpacing.sm),
+            _AqiTrendStrip(trend: trend, foreground: foreground),
+          ],
           const SizedBox(height: UiSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,6 +258,81 @@ class _AqiCardState extends State<AqiCard> {
                     ),
                   )
                 : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// P2-5：未来 24 小时 AQI 柱状条 + 最好/最差时段。
+///
+/// 不上折线图：24 根柱子在小屏上比折线更易读，也不需要处理刻度与命中区域。
+class _AqiTrendStrip extends StatelessWidget {
+  const _AqiTrendStrip({required this.trend, required this.foreground});
+
+  final AqiTrendView trend;
+  final UiForeground foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final points = trend.points;
+
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label:
+          '${UiStrings.aqiTrendTitle}，'
+          '${UiStrings.aqiTrendBest}${trend.bestLabel}，'
+          '${UiStrings.aqiTrendWorst}${trend.worstLabel}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            UiStrings.aqiTrendTitle,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: foreground.secondary,
+            ),
+          ),
+          const SizedBox(height: UiSpacing.xs),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(UiRadius.sm),
+            child: Row(
+              children: <Widget>[
+                for (final point in points)
+                  Expanded(
+                    child: Container(
+                      height: 22,
+                      color: AqiColors.colorFor(point.colorKey),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: UiSpacing.xs),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  '${UiStrings.aqiTrendBest} ${trend.bestLabel}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: foreground.secondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                '${UiStrings.aqiTrendWorst} ${trend.worstLabel}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: foreground.secondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ],
       ),

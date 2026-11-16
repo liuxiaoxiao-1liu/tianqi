@@ -76,6 +76,31 @@ class AirQuality {
   };
 }
 
+/// 空气质量逐小时预报点（P2-5）。
+class AqiHourPoint {
+  const AqiHourPoint({required this.time, this.cnAqi});
+
+  /// 预报时刻，epoch 秒。
+  final int time;
+
+  /// 该国标 AQI（可能缺：部分区域无 cn-mee 指数）。
+  final int? cnAqi;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'time': time,
+    if (cnAqi != null) 'cn_aqi': cnAqi,
+  };
+
+  static AqiHourPoint? fromJson(Map<String, dynamic> json) {
+    final time = (json['time'] as num?)?.toInt();
+    if (time == null) return null;
+    return AqiHourPoint(
+      time: time,
+      cnAqi: (json['cn_aqi'] as num?)?.toInt(),
+    );
+  }
+}
+
 /// 逐小时浓度点。
 class AqHourPoint {
   const AqHourPoint({

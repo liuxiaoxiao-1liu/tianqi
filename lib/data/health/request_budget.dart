@@ -16,13 +16,13 @@ class RequestBudget {
     required this.clock,
     this.maxPerMinute = 10,
     this.maxPerDay = 100,
-    this.sectionsPerCycle = 5,
+    this.sectionsPerCycle = 6,
   });
 
   final Clock clock;
   final int maxPerMinute;
 
-  /// 每轮刷新实际发出的分区请求数（forecast / aqi / minutely / alerts / indices）。
+  /// 每轮刷新实际发出的分区请求数（forecast / aqi / minutely / alerts / indices / aqiTrend）。
   final int sectionsPerCycle;
 
   /// 手动刷新、切城市、启动突发的余量（次/天）。

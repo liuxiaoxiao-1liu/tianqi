@@ -236,6 +236,9 @@ class QWeatherApi {
     }
   }
 
+  /// 空气质量逐小时预报：`/airquality/v1/hourly/{lat}/{lon}`（未来 24h）。
+  Uri airHourlyUri(GeoPoint p) => _v1Uri('/airquality/v1/hourly', p);
+
   /// 生活指数：v7 `/v7/indices/1d?location={lon},{lat}&type=0`（0 = 全部类型）。
   Uri indicesUri(GeoPoint p, {String type = '0'}) => _uri('/v7/indices/1d', {
     'location': '${p.lon},${p.lat}',
@@ -252,6 +255,20 @@ class QWeatherApi {
       return Ok(decodeAlerts(json));
     } catch (e) {
       return Err<List<WeatherAlert>>(
+        AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
+      );
+    }
+  }
+
+  /// 空气质量逐小时预报（P2-5）。无数据按「空」处理，不影响当前值卡片。
+  Future<Result<List<AqiHourPoint>>> fetchAqiTrend(GeoPoint p) async {
+    final result = await _get(airHourlyUri(p));
+    final json = result.valueOrNull;
+    if (json == null) return Err<List<AqiHourPoint>>(result.errorOrNull!);
+    try {
+      return Ok<List<AqiHourPoint>>(decodeAqiTrend(json));
+    } catch (e) {
+      return Err<List<AqiHourPoint>>(
         AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
       );
     }
@@ -607,6 +624,47 @@ class QWeatherApi {
       );
     }
     return out;
+  }
+
+  /// 空气质量逐小时预报：取 `cn-mee`（缺失时 `cn-mee-1h`，再缺则第一个有数值的指数）。
+  static List<AqiHourPoint> decodeAqiTrend(Map<String, dynamic> json) {
+    final hours = (json['hours'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final out = <AqiHourPoint>[];
+    for (final hour in hours) {
+      final time = _epochOrNull(_str(hour['forecastTime']));
+      if (time == null) continue;
+      final indexes = (hour['indexes'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final aqi =
+          _indexedAqi(indexes, 'cn-mee') ??
+          _indexedAqi(indexes, 'cn-mee-1h') ??
+          _firstNumericAqi(indexes);
+      out.add(AqiHourPoint(time: time, cnAqi: aqi));
+    }
+    out.sort((a, b) => a.time.compareTo(b.time));
+    return out;
+  }
+
+  static int? _indexedAqi(List<Map<String, dynamic>> indexes, String code) {
+    for (final index in indexes) {
+      if (_str(index['code']) == code) {
+        final aqi = _numOrNull(index['aqi']);
+        if (aqi != null) return aqi.round();
+      }
+    }
+    return null;
+  }
+
+  /// 非中国区域没有 cn-mee：退回第一个能读出的 AQI，至少让趋势有形状。
+  static int? _firstNumericAqi(List<Map<String, dynamic>> indexes) {
+    for (final index in indexes) {
+      final aqi = _numOrNull(index['aqi']);
+      if (aqi != null) return aqi.round();
+    }
+    return null;
   }
 
   /// 生活指数：过滤掉读不出意思的条目；按类型码排序保证列表稳定。

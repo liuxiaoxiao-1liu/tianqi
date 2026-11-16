@@ -38,6 +38,7 @@ class Snapshot {
     this.aqi,
     this.alerts,
     this.indices,
+    this.aqiTrend,
   });
 
   final int schemaVersion;
@@ -51,6 +52,9 @@ class Snapshot {
   /// 生活指数（P2-4）：和风 indices 接口，缺失不影响主屏。
   final Section<List<LifeIndex>>? indices;
 
+  /// 空气质量逐小时预报（P2-5）：缺失时整块趋势不渲染。
+  final Section<List<AqiHourPoint>>? aqiTrend;
+
   Snapshot copyWith({
     int? schemaVersion,
     String? key,
@@ -60,6 +64,7 @@ class Snapshot {
     Section<AirQuality>? aqi,
     Section<List<WeatherAlert>>? alerts,
     Section<List<LifeIndex>>? indices,
+    Section<List<AqiHourPoint>>? aqiTrend,
   }) => Snapshot(
     schemaVersion: schemaVersion ?? this.schemaVersion,
     key: key ?? this.key,
@@ -69,6 +74,7 @@ class Snapshot {
     aqi: aqi ?? this.aqi,
     alerts: alerts ?? this.alerts,
     indices: indices ?? this.indices,
+    aqiTrend: aqiTrend ?? this.aqiTrend,
   );
 
   /// 缓存序列化（02 §8）：存**原始字段名**，时间一律 int64 秒。
@@ -98,6 +104,11 @@ class Snapshot {
         'fetchedAt': indices!.fetchedAt,
         'data': indices!.data.map((i) => i.toJson()).toList(),
       },
+    if (aqiTrend != null)
+      'aqiTrend': {
+        'fetchedAt': aqiTrend!.fetchedAt,
+        'data': aqiTrend!.data.map((p) => p.toJson()).toList(),
+      },
   };
 
   static Snapshot fromCacheJson(Map<String, dynamic> json) {
@@ -106,6 +117,7 @@ class Snapshot {
     final aqiJson = json['aqi'] as Map<String, dynamic>?;
     final alertsJson = json['alerts'] as Map<String, dynamic>?;
     final indicesJson = json['indices'] as Map<String, dynamic>?;
+    final aqiTrendJson = json['aqiTrend'] as Map<String, dynamic>?;
 
     return Snapshot(
       schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 0,
@@ -151,6 +163,15 @@ class Snapshot {
                   .whereType<LifeIndex>()
                   .toList(),
               fetchedAt: (indicesJson['fetchedAt'] as num).toInt(),
+            ),
+      aqiTrend: aqiTrendJson == null
+          ? null
+          : Section<List<AqiHourPoint>>(
+              data: (aqiTrendJson['data'] as List<dynamic>)
+                  .map((e) => AqiHourPoint.fromJson(e as Map<String, dynamic>))
+                  .whereType<AqiHourPoint>()
+                  .toList(),
+              fetchedAt: (aqiTrendJson['fetchedAt'] as num).toInt(),
             ),
     );
   }

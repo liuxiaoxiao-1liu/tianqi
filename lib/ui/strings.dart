@@ -35,6 +35,9 @@ abstract final class UiStrings {
   static const String aqiSelfComputed = '按 24 小时均值自算';
   static const String aqiRealtimeLabel = '实时 1 小时';
   static const String aqiRealtimeHint = '当小时国标口径，仅作参考';
+  static const String aqiTrendTitle = '未来 24 小时';
+  static const String aqiTrendBest = '最好';
+  static const String aqiTrendWorst = '最差';
   static const String primaryPollutant = '首要污染物';
   static const String aqiShowPollutants = '查看污染物';
   static const String aqiHidePollutants = '收起污染物';

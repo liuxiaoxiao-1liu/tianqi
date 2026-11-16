@@ -46,6 +46,7 @@ ViewData buildViewData({
   Section<List<MinutelyPoint>>? minutely,
   List<WeatherAlert> alerts = const [],
   Section<List<LifeIndex>>? indices,
+  Section<List<AqiHourPoint>>? aqiTrend,
   DegradedFlags degraded = const DegradedFlags(),
   UiCapabilities? capabilities,
 }) {
@@ -279,10 +280,51 @@ ViewData buildViewData({
         items: reading.items,
         primary: reading.primary,
       );
+      // P2-5：未来 24 小时趋势（只取有数值的点，没有就不渲染）。
+      final trendPoints = aqiTrend?.data ?? const <AqiHourPoint>[];
+      AqiTrendView? trendView;
+      if (trendPoints.isNotEmpty) {
+        final views = <AqiTrendPointView>[];
+        int? bestAqi;
+        int? bestHour;
+        int? worstAqi;
+        int? worstHour;
+        for (final point in trendPoints.take(24)) {
+          final value = point.cnAqi;
+          if (value == null) continue;
+          final hour = (((point.time + data.utcOffsetSeconds) % 86400) ~/ 3600);
+          views.add(
+            AqiTrendPointView(
+              hour: hour,
+              aqi: value,
+              colorKey: aqiBandInfo(value).colorKey,
+            ),
+          );
+          if (bestAqi == null || value < bestAqi) {
+            bestAqi = value;
+            bestHour = hour;
+          }
+          if (worstAqi == null || value > worstAqi) {
+            worstAqi = value;
+            worstHour = hour;
+          }
+        }
+        if (views.isNotEmpty) {
+          trendView = AqiTrendView(
+            points: views,
+            bestLabel:
+                '${_two(bestHour!)}:00 ${aqiBandInfo(bestAqi).label} $bestAqi',
+            worstLabel:
+                '${_two(worstHour!)}:00 ${aqiBandInfo(worstAqi).label} $worstAqi',
+          );
+        }
+      }
+
       // P1-3：设置打开且源给了 1 小时值时，补一条实时口径（不替换主口径）。
       final realtimeAqi = settings.showRealtimeAqi ? aq.cnAqi1h : null;
       final realtimeBand = aqiBandInfo(realtimeAqi);
       aqiView = AqiView(
+        trend: trendView,
         realtime: realtimeAqi == null
             ? null
             : AqiRealtimeView(
@@ -463,3 +505,6 @@ String _alertColorKey(AlertSeverity severity) => switch (severity) {
   AlertSeverity.yellow => 'alert.yellow',
   AlertSeverity.blue => 'alert.blue',
 };
+
+/// 两位小时（0 → "00"）。
+String _two(int value) => value.toString().padLeft(2, '0');

@@ -107,6 +107,15 @@ class QWeatherProvider implements WeatherProvider {
   }
 
   @override
+  Future<List<AqiHourPoint>> fetchAqiTrend(GeoPoint p) async {
+    final client = _requireApi();
+    final result = await client.fetchAqiTrend(p);
+    final value = result.valueOrNull;
+    if (value == null) throw ProviderFailure(result.errorOrNull!);
+    return value;
+  }
+
+  @override
   Future<List<LifeIndex>> fetchIndices(GeoPoint p) async {
     final client = _requireApi();
     final result = await client.fetchIndices(p);

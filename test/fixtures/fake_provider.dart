@@ -16,11 +16,13 @@ class FakeWeatherProvider implements WeatherProvider {
     this.minutely = const [],
     this.alerts = const [],
     this.indices = const [],
+    this.aqiTrend = const [],
     this.forecastError,
     this.aqiError,
     this.minutelyError,
     this.alertsError,
     this.indicesError,
+    this.aqiTrendError,
     this.delay,
   });
 
@@ -29,6 +31,7 @@ class FakeWeatherProvider implements WeatherProvider {
   List<MinutelyPoint> minutely;
   List<WeatherAlert> alerts;
   List<LifeIndex> indices;
+  List<AqiHourPoint> aqiTrend;
 
   /// 非 null 时抛出 ProviderFailure（模拟 T-03 反例 / 网络失败）。
   AppError? forecastError;
@@ -36,6 +39,7 @@ class FakeWeatherProvider implements WeatherProvider {
   AppError? minutelyError;
   AppError? alertsError;
   AppError? indicesError;
+  AppError? aqiTrendError;
 
   /// 用于 single-flight 并发测试：非 null 时先 await 它。
   Future<void>? delay;
@@ -45,6 +49,7 @@ class FakeWeatherProvider implements WeatherProvider {
   int minutelyCalls = 0;
   int alertCalls = 0;
   int indicesCalls = 0;
+  int aqiTrendCalls = 0;
 
   static const CapabilitySet _caps = CapabilitySet({
     Capability.forecast,
@@ -105,6 +110,14 @@ class FakeWeatherProvider implements WeatherProvider {
     if (delay != null) await delay;
     if (aqiError != null) throw ProviderFailure(aqiError!);
     return aqi;
+  }
+
+  @override
+  Future<List<AqiHourPoint>> fetchAqiTrend(GeoPoint p) async {
+    aqiTrendCalls++;
+    if (delay != null) await delay;
+    if (aqiTrendError != null) throw ProviderFailure(aqiTrendError!);
+    return aqiTrend;
   }
 
   @override

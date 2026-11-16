@@ -87,4 +87,7 @@ abstract class WeatherProvider {
 
   /// 生活指数（P2-4）。源不支持时返回空列表，不抛异常。
   Future<List<LifeIndex>> fetchIndices(GeoPoint p);
+
+  /// 空气质量逐小时预报（P2-5）。源不支持时返回空列表。
+  Future<List<AqiHourPoint>> fetchAqiTrend(GeoPoint p);
 }

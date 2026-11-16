@@ -116,6 +116,7 @@ class AqiView {
     this.primaryLabel,
     this.items = const [],
     this.realtime,
+    this.trend,
   });
 
   final String value;
@@ -134,6 +135,39 @@ class AqiView {
 
   /// 设置打开「并排显示实时 AQI 口径」且数据源给了 1 小时值时才非空（P1-3）。
   final AqiRealtimeView? realtime;
+
+  /// 未来 24 小时趋势（P2-5）；源缺失时为空，整段不渲染。
+  final AqiTrendView? trend;
+}
+
+/// 未来 24 小时里的一根柱子。
+class AqiTrendPointView {
+  const AqiTrendPointView({
+    required this.hour,
+    required this.aqi,
+    required this.colorKey,
+  });
+
+  final int hour;
+  final int aqi;
+  final String colorKey;
+}
+
+/// 空气质量趋势（P2-5）：柱状条 + 最好/最差时段。
+class AqiTrendView {
+  const AqiTrendView({
+    required this.points,
+    required this.bestLabel,
+    required this.worstLabel,
+  });
+
+  final List<AqiTrendPointView> points;
+
+  /// 「03:00 优 42」
+  final String bestLabel;
+
+  /// 「09:00 轻度污染 118」
+  final String worstLabel;
 }
 
 /// 实时（当小时）AQI 的次口径。

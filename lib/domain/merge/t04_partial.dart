@@ -19,6 +19,7 @@ class PartialMergeInput {
     this.alerts,
     this.cachedAlerts,
     this.indices,
+    this.aqiTrend,
   });
 
   final Result<Section<ForecastData>> forecast;
@@ -35,6 +36,9 @@ class PartialMergeInput {
 
   /// null = 源不支持生活指数（能力位缺失），不视为失败。
   final Result<Section<List<LifeIndex>>>? indices;
+
+  /// null = 源不支持空气质量预报，不视为失败。
+  final Result<Section<List<AqiHourPoint>>>? aqiTrend;
 }
 
 PageData mergePartial(PartialMergeInput input) {
@@ -94,12 +98,24 @@ PageData mergePartial(PartialMergeInput input) {
     }
   }
 
+  // ---- 空气质量趋势（失败 → 趋势条隐藏）----
+  Section<List<AqiHourPoint>>? aqiTrend;
+  final aqiTrendResult = input.aqiTrend;
+  if (aqiTrendResult != null) {
+    if (aqiTrendResult.isOk) {
+      aqiTrend = aqiTrendResult.valueOrNull;
+    } else {
+      degraded = degraded.add(DegradedFlag.aqiTrend);
+    }
+  }
+
   return PageData(
     forecast: forecast,
     aqi: aqi,
     minutely: minutely,
     alerts: alerts,
     indices: indices,
+    aqiTrend: aqiTrend,
     degraded: degraded,
   );
 }
