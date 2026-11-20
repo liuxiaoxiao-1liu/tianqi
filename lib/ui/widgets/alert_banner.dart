@@ -90,6 +90,18 @@ class AlertBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  // E-05 第 7 条：颜色不单独承载信息。只靠底色分「红/橙/黄」，
+                  // 红绿色盲（男性约 8%）看不出差别，所以严重级必须有可见文字。
+                  Text(
+                    '${_severityLabel(alert.severity)}预警',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: onColor,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   Text(
                     alert.title,
                     style: theme.textTheme.titleSmall?.copyWith(

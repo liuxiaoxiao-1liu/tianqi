@@ -224,6 +224,89 @@ void main() {
     expect(container.read(cityListProvider).groups, isEmpty);
   });
 
+  test('重命名分组：组内城市一起改名', () async {
+    final store = MemoryKeyValueStore();
+    final container = await makeContainer(store, seed: seed);
+    addTearDown(container.dispose);
+    await initState(container);
+
+    final notifier = container.read(cityListProvider.notifier);
+    await notifier.setGroup(beijing.id, '家');
+    await notifier.setGroup(hangzhou.id, '家');
+
+    expect(await notifier.renameGroup('家', '常驻'), isTrue);
+    final state = container.read(cityListProvider);
+    expect(state.groups, <String>['常驻']);
+    expect(
+      state.records
+          .where((r) => r.group == '常驻')
+          .map((r) => r.location.id)
+          .toSet(),
+      <String>{beijing.id, hangzhou.id},
+    );
+  });
+
+  test('重命名到已存在的组 → 合并，不会出现两个同名组', () async {
+    final store = MemoryKeyValueStore();
+    final container = await makeContainer(store, seed: seed);
+    addTearDown(container.dispose);
+    await initState(container);
+
+    final notifier = container.read(cityListProvider.notifier);
+    await notifier.setGroup(beijing.id, '家');
+    await notifier.setGroup(hangzhou.id, '公司');
+
+    expect(await notifier.renameGroup('公司', '家'), isTrue);
+    expect(container.read(cityListProvider).groups, <String>['家']);
+  });
+
+  test('重命名：同名 / 空名 / 不存在的组都返回 false', () async {
+    final store = MemoryKeyValueStore();
+    final container = await makeContainer(store, seed: seed);
+    addTearDown(container.dispose);
+    await initState(container);
+
+    final notifier = container.read(cityListProvider.notifier);
+    await notifier.setGroup(beijing.id, '家');
+
+    expect(await notifier.renameGroup('家', ' 家 '), isFalse);
+    expect(await notifier.renameGroup('家', '   '), isFalse);
+    expect(await notifier.renameGroup('不存在', '新名'), isFalse);
+  });
+
+  test('解散分组：城市回到未分组，一个都不少', () async {
+    final store = MemoryKeyValueStore();
+    final container = await makeContainer(store, seed: seed);
+    addTearDown(container.dispose);
+    await initState(container);
+
+    final notifier = container.read(cityListProvider.notifier);
+    await notifier.setGroup(beijing.id, '家');
+    await notifier.setGroup(hangzhou.id, '家');
+
+    expect(await notifier.removeGroup('家'), 2);
+    final state = container.read(cityListProvider);
+    expect(state.groups, isEmpty);
+    expect(state.records, hasLength(3), reason: '解散分组不能顺手删城市');
+    expect(state.records.every((r) => r.group == null), isTrue);
+    expect(await notifier.removeGroup('家'), 0, reason: '分组已不存在 → 0');
+  });
+
+  test('重启后重命名/解散的结果同样落盘', () async {
+    final store = MemoryKeyValueStore();
+    final first = await makeContainer(store, seed: seed);
+    await initState(first);
+    final notifier = first.read(cityListProvider.notifier);
+    await notifier.setGroup(beijing.id, '家');
+    await notifier.renameGroup('家', '常驻');
+    await notifier.removeGroup('常驻');
+    first.dispose();
+
+    final second = await makeContainer(store);
+    addTearDown(second.dispose);
+    expect((await initState(second)).groups, isEmpty);
+  });
+
   test('重启后分组仍在（持久化往返）', () async {
     final store = MemoryKeyValueStore();
     final first = await makeContainer(store, seed: seed);

@@ -247,6 +247,45 @@ class CityNotifier extends Notifier<CityListState> {
     return true;
   });
 
+  /// P3-8：重命名分组。目标名已存在时等价于「合并到那个组」。
+  Future<bool> renameGroup(String from, String to) => _exclusive(() async {
+    final source = normalizeGroupName(from);
+    final target = normalizeGroupName(to);
+    if (source == null || target == null || source == target) return false;
+    final before = state.records;
+    if (!before.any((LocationRecord r) => r.group == source)) return false;
+
+    final records = before
+        .map(
+          (LocationRecord r) =>
+              r.group == source ? r.copyWith(group: target) : r,
+        )
+        .toList();
+    state = state.copyWith(records: records);
+    await _persist(op: 'renameGroup', before: before);
+    return true;
+  });
+
+  /// P3-8：解散分组——组内城市回到「未分组」，**城市本身不删**。
+  /// 返回受影响的条目数（0 表示分组不存在）。
+  Future<int> removeGroup(String name) => _exclusive(() async {
+    final target = normalizeGroupName(name);
+    if (target == null) return 0;
+    final before = state.records;
+    final hits = before.where((LocationRecord r) => r.group == target).length;
+    if (hits == 0) return 0;
+
+    final records = before
+        .map(
+          (LocationRecord r) =>
+              r.group == target ? r.copyWith(clearGroup: true) : r,
+        )
+        .toList();
+    state = state.copyWith(records: records);
+    await _persist(op: 'removeGroup', before: before);
+    return hits;
+  });
+
   /// P3-8：按筛选视图里的新顺序重排。
   ///
   /// 只回填这些城市原来占的槽位，其它分组的城市位置不动——

@@ -122,6 +122,57 @@ void main() {
     );
   });
 
+  testWidgets('管理分组 → 重命名：胶囊跟着改名', (tester) async {
+    final store = MemoryKeyValueStore();
+    await CityStore(store).write(const <LocationRecord>[
+      LocationRecord(location: beijing, order: 0, group: '家'),
+      LocationRecord(location: hangzhou, order: 1),
+    ]);
+
+    await pumpCities(tester, store);
+    await tester.tap(find.text(UiStrings.groupManage));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(UiStrings.groupRename));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '常驻');
+    await tester.tap(find.text(UiStrings.groupSave));
+    await tester.pumpAndSettle();
+
+    expect(chip('常驻'), findsOneWidget);
+    expect(chip('家'), findsNothing);
+    expect(find.text('北京'), findsOneWidget, reason: '重命名不影响城市本身');
+  });
+
+  testWidgets('管理分组 → 解散：分组消失、城市留下（不误删）', (tester) async {
+    final store = MemoryKeyValueStore();
+    await CityStore(store).write(const <LocationRecord>[
+      LocationRecord(location: beijing, order: 0, group: '家'),
+      LocationRecord(location: hangzhou, order: 1),
+    ]);
+
+    await pumpCities(tester, store);
+    await tester.tap(find.text(UiStrings.groupManage));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(UiStrings.groupDissolve));
+    await tester.pumpAndSettle();
+    // 解散要二次确认：文案说明城市不会被删。
+    expect(find.text(UiStrings.groupDissolveBody), findsOneWidget);
+
+    await tester.tap(
+      find.widgetWithText(FilledButton, UiStrings.groupDissolve),
+    );
+    await tester.pumpAndSettle();
+
+    expect(chip('家'), findsNothing);
+    expect(find.text('北京'), findsOneWidget);
+    expect(find.text('杭州'), findsOneWidget);
+    // 全都没分组了 → 连筛选栏都不显示。
+    expect(chip(UiStrings.groupAll), findsNothing);
+  });
+
   testWidgets('分组为空时给出空态文案而不是白屏', (tester) async {
     final store = MemoryKeyValueStore();
     await CityStore(store).write(const <LocationRecord>[

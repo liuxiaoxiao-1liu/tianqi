@@ -125,6 +125,7 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
               _filter = _CityFilter.ungrouped;
               _group = null;
             }),
+            onManage: () => _showManageGroups(groups, movable),
           ),
         Expanded(
           child: ReorderableListView.builder(
@@ -212,6 +213,103 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
     await ref
         .read(cityListProvider.notifier)
         .setGroup(record.location.id, group);
+  }
+
+  /// 分组管理：重命名 / 解散。解散只把城市放回「未分组」，不删城市也不清缓存。
+  Future<void> _showManageGroups(
+    List<String> groups,
+    List<LocationRecord> movable,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  UiSpacing.lg,
+                  0,
+                  UiSpacing.lg,
+                  UiSpacing.sm,
+                ),
+                child: Text(
+                  UiStrings.groupManage,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+              for (final String name in groups)
+                ListTile(
+                  title: Text(name),
+                  subtitle: Text(
+                    '${movable.where((LocationRecord r) => r.group == name).length} 个城市',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: UiStrings.groupRename,
+                        icon: const Icon(Icons.drive_file_rename_outline),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          unawaited(_renameGroup(context, name));
+                        },
+                      ),
+                      IconButton(
+                        tooltip: UiStrings.groupDissolve,
+                        icon: const Icon(Icons.folder_off_outlined),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          unawaited(_dissolveGroup(context, name));
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: UiSpacing.sm),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _renameGroup(BuildContext context, String name) async {
+    final next = await showDialog<String>(
+      context: context,
+      builder: (_) => _GroupNameDialog(
+        initial: name,
+        title: UiStrings.groupRenameTitle,
+      ),
+    );
+    final normalized = normalizeGroupName(next);
+    if (normalized == null || normalized == name) return;
+    await ref.read(cityListProvider.notifier).renameGroup(name, normalized);
+  }
+
+  Future<void> _dissolveGroup(BuildContext context, String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text('${UiStrings.groupDissolveTitle}$name」？'),
+        content: const Text(UiStrings.groupDissolveBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(UiStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(UiStrings.groupDissolve),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(cityListProvider.notifier).removeGroup(name);
   }
 
   /// 长按城市卡片 → 选择分组 / 新建分组 / 移出分组。
@@ -356,6 +454,7 @@ class _GroupFilterBar extends StatelessWidget {
     required this.onSelectAll,
     required this.onSelectGroup,
     required this.onSelectUngrouped,
+    required this.onManage,
   });
 
   final List<String> groups;
@@ -365,6 +464,9 @@ class _GroupFilterBar extends StatelessWidget {
   final VoidCallback onSelectAll;
   final ValueChanged<String> onSelectGroup;
   final VoidCallback onSelectUngrouped;
+
+  /// 重命名 / 解散分组的入口。
+  final VoidCallback onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +497,16 @@ class _GroupFilterBar extends StatelessWidget {
               onSelected: onSelectUngrouped,
             ),
           ],
+          const SizedBox(width: UiSpacing.sm),
+          // 文字按钮而不是纯图标：符号（齿轮）自己说不清「管理分组」是什么意思。
+          TextButton.icon(
+            onPressed: onManage,
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text(UiStrings.groupManage),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
         ],
       ),
     );
@@ -420,9 +532,10 @@ class _GroupFilterBar extends StatelessWidget {
 /// 控制器必须由对话框自己持有：在 `showDialog` 返回时立刻 dispose，
 /// 会在退出动画期间被 TextField 继续使用（"used after being disposed"）。
 class _GroupNameDialog extends StatefulWidget {
-  const _GroupNameDialog({this.initial});
+  const _GroupNameDialog({this.initial, this.title = UiStrings.newGroupTitle});
 
   final String? initial;
+  final String title;
 
   @override
   State<_GroupNameDialog> createState() => _GroupNameDialogState();
@@ -443,7 +556,7 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text(UiStrings.newGroupTitle),
+    title: Text(widget.title),
     content: TextField(
       controller: _controller,
       autofocus: true,

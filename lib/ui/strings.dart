@@ -106,6 +106,14 @@ abstract final class UiStrings {
   static const String groupUngroupedEmpty = '所有城市都已经分组';
   static const String groupSave = '保存';
   static const String groupNameEmpty = '分组名不能为空';
+  static const String groupManage = '管理分组';
+  static const String groupRename = '重命名';
+  static const String groupDissolve = '解散分组';
+  static const String groupDissolveTitle = '解散分组？';
+  static const String groupDissolveBody =
+      '组内城市会回到「未分组」，城市本身不会被删除，缓存也保留。';
+  static const String groupRenameTitle = '重命名分组';
+  static const String groupManageHint = '长按分组或点右侧「管理分组」可重命名、解散';
 
   // 搜索
   static const String searchTitle = '搜索城市';
