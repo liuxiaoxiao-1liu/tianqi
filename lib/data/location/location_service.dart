@@ -76,7 +76,8 @@ const Location kDefaultCity = Location(
 /// L-01 定位降级链。
 ///
 /// ```
-/// 1. 权限 granted → 8s 超时定位，精度 <= 1000m 才接受
+/// 1. 权限 granted → 5s 超时定位（low 精度 + 最近已知位置兜底），
+///    精度 <= 5000m 才接受（粗定位常见 2000m，见 `l01_fix_quality.dart`）
 /// 2. → 上次成功定位坐标（> 48h 跳过本层）
 /// 3. → 上次查看的城市
 /// 4. → 默认城市（上海）
@@ -89,7 +90,7 @@ class LocationService {
     required this.store,
     required this.clock,
     this.lastKnownMaxAgeSeconds = 48 * 3600,
-    this.gpsTimeout = const Duration(seconds: 8),
+    this.gpsTimeout = const Duration(seconds: 5),
   });
 
   final PositionSource source;
@@ -204,6 +205,9 @@ class LocationService {
       location: fallback,
       step: LocationStep.defaultCity,
       usedSteps: used,
+      // 修：这一层以前把 permissionDenied 丢了，导致「权限被拒 + 没有上次位置」
+      // 时 UI 拿不到 denied 标记（P2-7 的「去设置」引导不出现，重定位也只报泛泛的失败）。
+      permissionDenied: permissionDenied,
     );
   }
 }

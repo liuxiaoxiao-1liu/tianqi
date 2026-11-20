@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/location/location_service.dart';
 import '../data/settings/settings_store.dart';
 import '../domain/models/legal_consent.dart';
-import '../domain/models/location.dart';
+import '../domain/geo/haversine.dart';
+import '../domain/models/location.dart'
+    show Location, LocationNameSource;
+import '../domain/search/l01_fix_quality.dart';
 import '../domain/search/l02_resolve_name.dart';
 import '../domain/search/l08_city_list.dart';
 import '../domain/search/l09_city_groups.dart';
@@ -121,6 +124,12 @@ class CityNotifier extends Notifier<CityListState> {
         currentId: currentId ?? persisted.first.location.id,
         isInitialized: true,
       );
+      // 「开局锁定」修正：当前城市是定位城市时，后台再定位一次——
+      // 用户换城市/移动后不用手动点，也不会把「当前位置」越用越旧。
+      // 仅在 isCurrentLocation 时自动跑：用户手动选的城市不被动改。
+      if (state.current?.isCurrentLocation ?? false) {
+        unawaited(relocalize());
+      }
       return;
     }
 
@@ -374,6 +383,83 @@ class CityNotifier extends Notifier<CityListState> {
   }
 
   void dismissAddCityHint() => state = state.copyWith(showAddCityHint: false);
+
+  /// 重新定位（「开局锁不到地点」的修复路径）。
+  ///
+  /// 触发点：
+  /// - 首页「添加你所在的城市」提示条 / 城市页的「重新定位」按钮（用户手动）；
+  /// - 启动时当前城市是「定位城市」→ 后台自动跑一次（见 [_init]）。
+  ///
+  /// 只有真的拿到定位（`isCurrentLocation`）才改当前城市，绝不把用户手选的城市顶掉；
+  /// 位置变化 < 1km 时只收掉提示条，不触发天气重算。
+  Future<bool> relocalize() => _exclusive(_relocalize);
+
+  Future<bool> _relocalize() async {
+    final settings = ref.read(settingsProvider);
+    final consent = ref.read(consentProvider);
+    final resolution = await ref
+        .read(locationServiceProvider)
+        .resolve(
+          lastViewedCity: settings.home,
+          defaultCity: settings.home ?? kDefaultCity,
+          skipGps: consent.status == ConsentStatus.browseOnly,
+        );
+
+    final located = resolution.location;
+    if (located == null || !located.isCurrentLocation) {
+      _set(
+        state.copyWith(
+          lastMessage: resolution.permissionDenied
+              ? kRelocateDeniedMessage
+              : kRelocateFailedMessage,
+          locationPermissionDenied: resolution.permissionDenied,
+        ),
+      );
+      return false;
+    }
+
+    final prev = state.current;
+    if (prev != null &&
+        prev.isCurrentLocation &&
+        haversineLatLon(prev.lat, prev.lon, located.lat, located.lon) <= 1.0) {
+      _set(state.copyWith(showAddCityHint: false, clearMessage: true));
+      return true;
+    }
+
+    final before = state.records;
+    final next = <LocationRecord>[];
+    var replaced = false;
+    for (final record in before) {
+      final slot =
+          record.location.isCurrentLocation ||
+          (prev != null && record.location.id == prev.id);
+      if (!replaced && slot) {
+        next.add(
+          LocationRecord(location: located, order: record.order, group: null),
+        );
+        replaced = true;
+      } else {
+        next.add(record);
+      }
+    }
+    if (!replaced) {
+      next.insert(0, LocationRecord(location: located, order: -1));
+    }
+
+    _set(
+      state.copyWith(
+        records: next,
+        currentId: located.id,
+        showAddCityHint: false,
+        locationPermissionDenied: false,
+        clearMessage: true,
+      ),
+    );
+    await _persist(op: 'relocate', before: before);
+    // 名称后到：不阻塞，反查回来再替换（P1-4）。
+    unawaited(_backfillName(located));
+    return true;
+  }
 
   void dismissLocationDenied() =>
       state = state.copyWith(locationPermissionDenied: false);

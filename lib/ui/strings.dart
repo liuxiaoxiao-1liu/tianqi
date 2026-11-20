@@ -15,6 +15,8 @@ abstract final class UiStrings {
   // 主屏
   static const String addYourCityHint = '添加你所在的城市';
   static const String goSearch = '去搜索';
+  static const String relocate = '重新定位';
+  static const String relocated = '已定位到当前位置';
   static const String fetchingWeather = '正在获取天气…';
   static const String updatedPrefix = '更新';
   static const String staleData = '上次数据';

@@ -102,6 +102,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
         .push(MaterialPageRoute<void>(builder: (_) => const SearchScreen()));
   }
 
+  /// 提示条上的「重新定位」：用户不用去搜索也能把城市拉回当前位置。
+  Future<void> _relocate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(cityListProvider.notifier);
+    final ok = await notifier.relocalize();
+    if (!mounted) return;
+    final message = ok
+        ? UiStrings.relocated
+        : (ref.read(cityListProvider).lastMessage ?? UiStrings.relocate);
+    if (!ok) notifier.clearMessage();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _openSettings() {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
@@ -365,6 +378,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
             child: _AddCityHintBar(
               foreground: foreground,
               onSearch: _openSearch,
+              onRelocate: _relocate,
               onDismiss: () =>
                   ref.read(cityListProvider.notifier).dismissAddCityHint(),
             ),
@@ -761,11 +775,13 @@ class _AddCityHintBar extends StatelessWidget {
   const _AddCityHintBar({
     required this.foreground,
     required this.onSearch,
+    required this.onRelocate,
     required this.onDismiss,
   });
 
   final UiForeground foreground;
   final VoidCallback onSearch;
+  final VoidCallback onRelocate;
   final VoidCallback onDismiss;
 
   @override
@@ -786,6 +802,10 @@ class _AddCityHintBar extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: foreground.primary),
             ),
+          ),
+          TextButton(
+            onPressed: onRelocate,
+            child: const Text(UiStrings.relocate),
           ),
           TextButton(
             onPressed: onSearch,

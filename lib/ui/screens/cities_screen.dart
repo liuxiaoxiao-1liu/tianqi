@@ -39,6 +39,22 @@ class _CitiesScreenState extends ConsumerState<CitiesScreen> {
     });
   }
 
+  /// 手动重新定位（L-01）：成功就切到「当前位置」，失败用 SnackBar 说明原因。
+  ///
+  /// 之前没有任何手动入口：一旦首启定位失败落到默认城市，用户只能自己搜城市，
+  /// 这也是「开局锁不到地点」很伤体验的原因之一。
+  Future<void> _relocate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(cityListProvider.notifier);
+    final ok = await notifier.relocalize();
+    if (!mounted) return;
+    final message = ok
+        ? UiStrings.relocated
+        : (ref.read(cityListProvider).lastMessage ?? UiStrings.relocate);
+    if (!ok) notifier.clearMessage();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final cityState = ref.watch(cityListProvider);
@@ -46,6 +62,11 @@ class _CitiesScreenState extends ConsumerState<CitiesScreen> {
     return ScenePageScaffold(
       title: UiStrings.citiesTitle,
       actions: <Widget>[
+        IconButton(
+          tooltip: UiStrings.relocate,
+          icon: const Icon(Icons.my_location),
+          onPressed: () => _relocate(),
+        ),
         IconButton(
           tooltip: UiStrings.addCity,
           icon: const Icon(Icons.add_location),
