@@ -94,6 +94,19 @@ abstract final class UiStrings {
   static const String reorderHint = '长按拖动排序';
   static const String cityLimitReached = '最多添加 20 个城市，先删掉一个再添加。';
 
+  // 城市分组（P3-8）
+  static const String groupAll = '全部';
+  static const String groupUngrouped = '未分组';
+  static const String moveToGroup = '移动到分组';
+  static const String newGroup = '新建分组…';
+  static const String newGroupTitle = '新建分组';
+  static const String newGroupHint = '例如「家」「公司」「常出差」';
+  static const String removeFromGroup = '移出分组';
+  static const String groupEmpty = '这个分组还没有城市';
+  static const String groupUngroupedEmpty = '所有城市都已经分组';
+  static const String groupSave = '保存';
+  static const String groupNameEmpty = '分组名不能为空';
+
   // 搜索
   static const String searchTitle = '搜索城市';
   static const String searchHint = '输入城市名';

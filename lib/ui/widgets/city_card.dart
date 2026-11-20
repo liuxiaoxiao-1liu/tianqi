@@ -1,4 +1,5 @@
 // 城市卡片：名称 + 缓存温度（无缓存显示「—」，不为此发网络）。
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../material.dart';
@@ -21,12 +22,16 @@ class CityCard extends ConsumerStatefulWidget {
     required this.isSelected,
     super.key,
     this.onTap,
+    this.onLongPress,
     this.dragHandle,
   });
 
   final LocationRecord record;
   final bool isSelected;
   final VoidCallback? onTap;
+
+  /// P3-8：长按 = 移动到分组（读屏用户走同一入口的自定义语义动作）。
+  final VoidCallback? onLongPress;
 
   /// 拖拽手柄（由 ReorderableListView 的 parent 提供，≥48dp）。
   final Widget? dragHandle;
@@ -73,9 +78,16 @@ class _CityCardState extends ConsumerState<CityCard> {
     final units = ref.watch(settingsProvider).units;
     final location = widget.record.location;
     final isCurrent = location.isCurrentLocation;
+    final group = widget.record.group;
     final subtitle = isCurrent
         ? UiStrings.pinnedHint
         : (widget.isSelected ? UiStrings.viewingNow : UiStrings.reorderHint);
+    // 分组名也要进语义标签：只靠视觉小标签，读屏用户不知道自己在哪个组。
+    final semanticsLabel = <String>[
+      location.displayName,
+      if (group != null) '分组 $group',
+      subtitle,
+    ].join('，');
 
     return PageCard(
       padding: EdgeInsets.zero,
@@ -88,10 +100,18 @@ class _CityCardState extends ConsumerState<CityCard> {
           Expanded(
             child: Semantics(
               button: widget.onTap != null,
-              label: '${location.displayName}，$subtitle',
+              label: semanticsLabel,
               excludeSemantics: true,
+              customSemanticsActions:
+                  widget.onLongPress == null
+                  ? null
+                  : <CustomSemanticsAction, VoidCallback>{
+                      const CustomSemanticsAction(label: UiStrings.moveToGroup):
+                          widget.onLongPress!,
+                    },
               child: InkWell(
                 onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 64),
                   padding: const EdgeInsets.symmetric(
@@ -130,6 +150,10 @@ class _CityCardState extends ConsumerState<CityCard> {
                                 if (isCurrent) ...<Widget>[
                                   const SizedBox(width: UiSpacing.xs),
                                   _CurrentBadge(),
+                                ],
+                                if (group != null) ...<Widget>[
+                                  const SizedBox(width: UiSpacing.xs),
+                                  _GroupBadge(name: group),
                                 ],
                               ],
                             ),
@@ -208,6 +232,38 @@ class _CurrentBadge extends StatelessWidget {
         UiStrings.currentLocationBadge,
         style: Theme.of(context).textTheme.labelSmall
             ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+/// P3-8：分组小标签（中性色，避免与「定位」主色混淆）。
+class _GroupBadge extends StatelessWidget {
+  const _GroupBadge({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: UiSpacing.xs,
+        vertical: 1,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(UiRadius.pill),
+      ),
+      child: Text(
+        name,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

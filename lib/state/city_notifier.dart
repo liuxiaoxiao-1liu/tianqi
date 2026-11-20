@@ -8,6 +8,7 @@ import '../domain/models/legal_consent.dart';
 import '../domain/models/location.dart';
 import '../domain/search/l02_resolve_name.dart';
 import '../domain/search/l08_city_list.dart';
+import '../domain/search/l09_city_groups.dart';
 import 'providers.dart';
 
 /// 城市列表状态（L-08）。
@@ -38,6 +39,13 @@ class CityListState {
   final String? lastMessage;
 
   List<Location> get cities => records.map((r) => r.location).toList();
+
+  /// P3-8：当前存在的分组名（去重、按首次出现排序）。「当前位置」恒为未分组。
+  List<String> get groups => groupNames(
+    records
+        .where((LocationRecord r) => !r.location.isCurrentLocation)
+        .map((LocationRecord r) => r.group),
+  );
 
   Location? get current {
     for (final r in records) {
@@ -212,6 +220,48 @@ class CityNotifier extends Notifier<CityListState> {
     await _persist(op: 'reorder', before: before);
   });
 
+  /// P3-8：把城市移入某个分组；`null` = 移出分组。
+  ///
+  /// 「当前位置」不参与分组（它恒置顶且不可删除，分组对它没有意义）。
+  /// 返回 false 表示没有改动（城市不存在 / 是当前位置 / 组名规范化后没变）。
+  Future<bool> setGroup(String id, String? group) => _exclusive(() async {
+    final target = state.records.where(
+      (LocationRecord r) => r.location.id == id,
+    );
+    if (target.isEmpty) return false;
+    if (target.first.location.isCurrentLocation) return false;
+
+    final name = normalizeGroupName(group);
+    if (target.first.group == name) return false;
+
+    final before = state.records;
+    final records = before
+        .map(
+          (LocationRecord r) => r.location.id == id
+              ? r.copyWith(group: name, clearGroup: name == null)
+              : r,
+        )
+        .toList();
+    state = state.copyWith(records: records);
+    await _persist(op: name == null ? 'ungroup' : 'group', before: before);
+    return true;
+  });
+
+  /// P3-8：按筛选视图里的新顺序重排。
+  ///
+  /// 只回填这些城市原来占的槽位，其它分组的城市位置不动——
+  /// 否则在「家」里拖动会顺手把「未分组」的顺序打乱。
+  Future<void> reorderSubset(List<String> orderedIds) => _exclusive(() async {
+    final before = state.records;
+    final cities = applyOrderToSubset(
+      state.cities,
+      orderedIds,
+      (Location c) => c.id,
+    );
+    state = state.copyWith(records: _toRecords(cities));
+    await _persist(op: 'reorder', before: before);
+  });
+
   Future<void> select(String id) => _exclusive(() async {
     if (state.currentId == id) return;
     final before = state.records;
@@ -292,20 +342,40 @@ class CityNotifier extends Notifier<CityListState> {
   void clearMessage() => state = state.copyWith(clearMessage: true);
 
   List<LocationRecord> _toRecords(List<Location> cities) {
+    // 分组是条目属性，重建 records 时必须按 id 带回来；
+    // 否则任何一次排序/增删都会把用户分好的组清空（而且看起来像随机丢数据）。
+    final groups = <String, String?>{
+      for (final r in state.records) r.location.id: r.group,
+    };
     // 「当前位置」固定置顶（order = -1），其余 0..n-1。
     var order = 0;
     return cities
         .map(
           (c) => c.isCurrentLocation
               ? LocationRecord(location: c, order: -1)
-              : LocationRecord(location: c, order: order++),
+              : LocationRecord(
+                  location: c,
+                  order: order++,
+                  group: groups[c.id],
+                ),
         )
         .toList();
   }
 
   List<LocationRecord> _normalizeRecords(List<LocationRecord> records) {
-    // order 冲突 → 重排为 0..n-1（L-08 边界）。
+    // order 冲突 → 重排为 0..n-1（L-08 边界）；分组原样保留。
     final sorted = [...records]..sort((a, b) => a.order.compareTo(b.order));
-    return _toRecords(sorted.map((r) => r.location).toList());
+    var order = 0;
+    return sorted
+        .map(
+          (r) => r.location.isCurrentLocation
+              ? LocationRecord(location: r.location, order: -1)
+              : LocationRecord(
+                  location: r.location,
+                  order: order++,
+                  group: r.group,
+                ),
+        )
+        .toList();
   }
 }

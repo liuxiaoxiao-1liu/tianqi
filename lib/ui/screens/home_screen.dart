@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../material.dart';
 import '../gestures/u09_thresholds.dart';
 import '../layout/u06_text_scale.dart';
+import '../layout/u10_responsive.dart';
 import '../motion/u04_transition.dart';
 import '../navigation/app_route_observer.dart';
 import '../scene/art_book.dart';
@@ -149,6 +150,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     final policy = TextScalePolicy.fromScale(
       MediaQuery.textScalerOf(context).scale(1.0),
     );
+    // U-10：窗口宽度决定单列/双列，以及超宽屏的居中留白。
+    final responsive = ResponsivePolicy.from(
+      width: MediaQuery.sizeOf(context).width,
+      textScale: policy.scale,
+    );
 
     // U-04：城市切换时大温度整体淡入；同一城市刷新走数字过渡。
     final cityMode = _lastCityId == state.location?.id
@@ -238,6 +244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
                       view: view,
                       foreground: foreground,
                       policy: policy,
+                      responsive: responsive,
                       reduceMotion: reduceMotion,
                       cityMode: cityMode,
                       cityName: cityName,
@@ -259,23 +266,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     required ViewData? view,
     required UiForeground foreground,
     required TextScalePolicy policy,
+    required ResponsivePolicy responsive,
     required bool reduceMotion,
     required ValueChangeMode cityMode,
     required String cityName,
   }) {
     final slivers = <Widget>[];
     final gap = policy.gap(UiSpacing.md);
+    // U-10：超宽屏把多余宽度平分到两侧，页头与卡片用同一个留白，避免只有一处居中。
+    final pad = responsive.sidePadding(UiSpacing.lg);
 
     // 预警条：有预警才渲染，无预警不占位（§4.1）。
     if (view != null && view.alerts.isNotEmpty) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            UiSpacing.lg,
-            UiSpacing.sm,
-            UiSpacing.lg,
-            0,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, UiSpacing.sm, pad, 0),
           sliver: SliverToBoxAdapter(
             child: AlertList(alerts: view.alerts, foreground: foreground),
           ),
@@ -290,6 +295,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
           view: view,
           state: state,
           foreground: foreground,
+          sidePad: pad,
           onOpenCities: _openCities,
           onOpenSearch: _openSearch,
           onOpenSettings: _openSettings,
@@ -303,12 +309,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     if (state.page.showRetry && view != null) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            UiSpacing.lg,
-            0,
-            UiSpacing.lg,
-            UiSpacing.sm,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, UiSpacing.sm),
           sliver: SliverToBoxAdapter(
             child: RetryBanner(foreground: foreground, onRetry: _retry),
           ),
@@ -322,12 +323,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     if (costNotice != null) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            UiSpacing.lg,
-            0,
-            UiSpacing.lg,
-            UiSpacing.sm,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, UiSpacing.sm),
           sliver: SliverToBoxAdapter(
             child: _NoticeBar(
               foreground: foreground,
@@ -343,12 +339,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     if (cityState.locationPermissionDenied) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            UiSpacing.lg,
-            0,
-            UiSpacing.lg,
-            UiSpacing.sm,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, UiSpacing.sm),
           sliver: SliverToBoxAdapter(
             child: _PermissionDeniedBar(
               foreground: foreground,
@@ -369,12 +360,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     if (cityState.showAddCityHint) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            UiSpacing.lg,
-            0,
-            UiSpacing.lg,
-            UiSpacing.sm,
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, UiSpacing.sm),
           sliver: SliverToBoxAdapter(
             child: _AddCityHintBar(
               foreground: foreground,
@@ -390,7 +376,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     if (state.isLoading && view == null) {
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: UiSpacing.lg),
+          padding: EdgeInsets.symmetric(horizontal: pad),
           sliver: SliverToBoxAdapter(
             child: HomeSkeleton(foreground: foreground),
           ),
@@ -412,51 +398,64 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
         SliverToBoxAdapter(child: HomeSkeleton(foreground: foreground)),
       );
     } else {
+      // U-10：双列时左列放「现在/接下来」，右列放「空气/指标/建议」这类次要信息；
+      // 单列时顺序与原来完全一致，不做任何重排。
+      final primary = <Widget>[
+        CurrentWeatherView(
+          view: view,
+          foreground: foreground,
+          mode: cityMode,
+          reduceMotion: reduceMotion,
+        ),
+        if (view.minutelyLabel != null)
+          MinutelyBar(label: view.minutelyLabel!, foreground: foreground),
+        HourlyStrip(view: view, foreground: foreground, policy: policy),
+        DailyList(
+          days: view.days,
+          foreground: foreground,
+          policy: policy,
+          reduceMotion: reduceMotion,
+        ),
+      ];
+      final secondary = <Widget>[
+        if (view.aqi != null) AqiCard(aqi: view.aqi!, foreground: foreground),
+        // 标题与网格是一个整体，双列时不能被拆到两列。
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SectionTitle(title: UiStrings.metricsTitle, foreground: foreground),
+            const SizedBox(height: UiSpacing.sm),
+            MetricsGrid(
+              metrics: view.metrics,
+              foreground: foreground,
+              policy: policy,
+            ),
+          ],
+        ),
+        AdviceBar(advice: view.advice, foreground: foreground),
+        if (view.indices.isNotEmpty)
+          LifeIndexCard(items: view.indices, foreground: foreground),
+      ];
+
+      final cards = responsive.isTwoColumn
+          ? <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: _VStack(items: primary, gap: gap)),
+                  SizedBox(width: gap),
+                  Expanded(child: _VStack(items: secondary, gap: gap)),
+                ],
+              ),
+            ]
+          : _withGaps(<Widget>[...primary, ...secondary], gap);
+
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: UiSpacing.lg),
+          padding: EdgeInsets.symmetric(horizontal: pad),
           sliver: SliverList(
             delegate: SliverChildListDelegate(<Widget>[
-              CurrentWeatherView(
-                view: view,
-                foreground: foreground,
-                mode: cityMode,
-                reduceMotion: reduceMotion,
-              ),
-              SizedBox(height: gap),
-              if (view.minutelyLabel != null) ...<Widget>[
-                MinutelyBar(label: view.minutelyLabel!, foreground: foreground),
-                SizedBox(height: gap),
-              ],
-              HourlyStrip(view: view, foreground: foreground, policy: policy),
-              SizedBox(height: gap),
-              DailyList(
-                days: view.days,
-                foreground: foreground,
-                policy: policy,
-                reduceMotion: reduceMotion,
-              ),
-              SizedBox(height: gap),
-              if (view.aqi != null) ...<Widget>[
-                AqiCard(aqi: view.aqi!, foreground: foreground),
-                SizedBox(height: gap),
-              ],
-              SectionTitle(
-                title: UiStrings.metricsTitle,
-                foreground: foreground,
-              ),
-              const SizedBox(height: UiSpacing.sm),
-              MetricsGrid(
-                metrics: view.metrics,
-                foreground: foreground,
-                policy: policy,
-              ),
-              SizedBox(height: gap),
-              AdviceBar(advice: view.advice, foreground: foreground),
-              if (view.indices.isNotEmpty) ...<Widget>[
-                SizedBox(height: gap),
-                LifeIndexCard(items: view.indices, foreground: foreground),
-              ],
+              ...cards,
               SizedBox(height: policy.gap(UiSpacing.xxl)),
             ]),
           ),
@@ -473,6 +472,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     );
     return slivers;
   }
+}
+
+/// U-10：按固定间距纵向堆叠，双列时每列各自用一份。
+class _VStack extends StatelessWidget {
+  const _VStack({required this.items, required this.gap});
+
+  final List<Widget> items;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: _withGaps(items, gap),
+  );
+}
+
+/// 在条目之间插入间距（不在首尾加）。
+List<Widget> _withGaps(List<Widget> items, double gap) {
+  final out = <Widget>[];
+  for (var i = 0; i < items.length; i++) {
+    if (i > 0) out.add(SizedBox(height: gap));
+    out.add(items[i]);
+  }
+  return out;
 }
 
 /// U-02 背景静态层：不参与滚动，单独 RepaintBoundary（U-05）。
@@ -505,6 +529,7 @@ class _HomeHeader extends StatelessWidget {
     required this.view,
     required this.state,
     required this.foreground,
+    required this.sidePad,
     required this.onOpenCities,
     required this.onOpenSearch,
     required this.onOpenSettings,
@@ -515,6 +540,9 @@ class _HomeHeader extends StatelessWidget {
   final ViewData? view;
   final WeatherState state;
   final UiForeground foreground;
+
+  /// U-10：与卡片同一份左右留白（超宽屏居中）。
+  final double sidePad;
   final VoidCallback onOpenCities;
   final VoidCallback onOpenSearch;
   final VoidCallback onOpenSettings;
@@ -541,10 +569,11 @@ class _HomeHeader extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        UiSpacing.lg,
+      padding: EdgeInsets.fromLTRB(
+        sidePad,
         UiSpacing.xs,
-        UiSpacing.sm,
+        // 右侧只留半档：设置图标自带内边距。
+        sidePad > UiSpacing.lg ? sidePad : UiSpacing.sm,
         UiSpacing.sm,
       ),
       child: Column(

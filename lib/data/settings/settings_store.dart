@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/models/location.dart';
 import '../../domain/models/settings.dart';
+import '../../domain/search/l09_city_groups.dart';
 import '../cache/key_value_store.dart';
 
 /// 设置读写（SharedPreferences 单文件，§5.4）。
@@ -110,25 +111,43 @@ class CityStore {
   Future<void> writeCurrentId(String id) => store.setString(_currentKey, id);
 }
 
-/// 城市条目 = 位置 + 持久化顺序（order 冲突时重排为 0..n-1）。
+/// 城市条目 = 位置 + 持久化顺序（order 冲突时重排为 0..n-1）+ 可选分组（P3-8）。
 class LocationRecord {
-  const LocationRecord({required this.location, required this.order});
+  const LocationRecord({
+    required this.location,
+    required this.order,
+    this.group,
+  });
 
   final Location location;
   final int order;
 
-  Map<String, dynamic> toJson() => {
+  /// 用户自定义分组名（`null` = 未分组）。
+  ///
+  /// 旧版本数据里没有这个键 → 读出来是 `null`，不需要升 schema、也不会丢城市。
+  final String? group;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
     'location': location.toJson(),
     'order': order,
+    // 未分组不写键：让没分过组的用户数据与旧版逐字节一致，方便回滚。
+    if (group != null) 'group': group,
   };
 
   static LocationRecord fromJson(Map<String, dynamic> j) => LocationRecord(
     location: Location.fromJson(j['location'] as Map<String, dynamic>),
     order: (j['order'] as num?)?.toInt() ?? 0,
+    group: normalizeGroupName(j['group'] as String?),
   );
 
-  LocationRecord copyWith({Location? location, int? order}) => LocationRecord(
+  LocationRecord copyWith({
+    Location? location,
+    int? order,
+    String? group,
+    bool clearGroup = false,
+  }) => LocationRecord(
     location: location ?? this.location,
     order: order ?? this.order,
+    group: clearGroup ? null : (group ?? this.group),
   );
 }
