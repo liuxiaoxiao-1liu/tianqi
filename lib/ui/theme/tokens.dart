@@ -60,10 +60,40 @@ abstract final class UiRadius {
 const Color kPageCardColor = Color(0xFFFFFFFF);
 const Color kPageCardBorder = Color(0x1A000000);
 
+/// 深色内容页（P3-6）：比页底亮一档的蓝灰，不用纯黑。
+const Color kPageCardDark = Color(0xFF1B2431);
+const Color kPageCardBorderDark = Color(0x33FFFFFF);
+const Color kPageFieldDark = Color(0xFF141C27);
+
 /// 浅色卡片投影：只够「浮起 1dp」，不制造脏边。
 const List<BoxShadow> kPageCardShadow = <BoxShadow>[
   BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 2)),
 ];
+
+/// 深色卡片投影：靠边框分层，投影只留一点点。
+const List<BoxShadow> kPageCardShadowDark = <BoxShadow>[
+  BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 2)),
+];
+
+/// 当前是否深色主题（P3-6）。
+bool isDarkTheme(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+/// 内容页卡片底色：浅色白卡 / 深色蓝灰。
+Color pageCardColorOf(BuildContext context) =>
+    isDarkTheme(context) ? kPageCardDark : kPageCardColor;
+
+/// 内容页卡片描边。
+Color pageCardBorderOf(BuildContext context) =>
+    isDarkTheme(context) ? kPageCardBorderDark : kPageCardBorder;
+
+/// 输入框/胶囊的填充色。
+Color pageFieldColorOf(BuildContext context) =>
+    isDarkTheme(context) ? kPageFieldDark : kPageCardColor;
+
+/// 卡片投影。
+List<BoxShadow> pageCardShadowOf(BuildContext context) =>
+    isDarkTheme(context) ? kPageCardShadowDark : kPageCardShadow;
 
 /// E-05：可点区域最小尺寸。
 const double kMinTouchTarget = 48;

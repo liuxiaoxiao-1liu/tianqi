@@ -79,12 +79,10 @@ class _CityCardState extends ConsumerState<CityCard> {
 
     return PageCard(
       padding: EdgeInsets.zero,
-      color: widget.isSelected
-          ? scheme.primary.withValues(alpha: 0.10)
-          : kPageCardColor,
+      color: widget.isSelected ? scheme.primary.withValues(alpha: 0.10) : null,
       borderColor: widget.isSelected
           ? scheme.primary.withValues(alpha: 0.65)
-          : kPageCardBorder,
+          : null,
       child: Row(
         children: <Widget>[
           Expanded(

@@ -19,6 +19,25 @@ String _notificationErrorText(NotificationError? error) => switch (error) {
   null => UiStrings.notificationPermissionDenied,
 };
 
+/// P2-3：请求把小组件钉到桌面；不支持时给出「长按空白处」的手动路径。
+Future<void> _requestPin(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool wide,
+}) async {
+  final bool ok = await ref
+      .read(homeWidgetServiceProvider)
+      .requestPin(wide: wide);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        ok ? UiStrings.widgetPinRequested : UiStrings.widgetPinUnsupported,
+      ),
+    ),
+  );
+}
+
 /// 设置页。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -166,6 +185,34 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           _SettingsCard(
+            title: UiStrings.widgetSection,
+            children: <Widget>[
+              Text(
+                UiStrings.widgetHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.sm),
+              Wrap(
+                spacing: UiSpacing.sm,
+                runSpacing: UiSpacing.xs,
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.add_to_home_screen, size: 18),
+                    label: const Text(UiStrings.widgetAddWide),
+                    onPressed: () => _requestPin(context, ref, wide: true),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.add_to_home_screen, size: 18),
+                    label: const Text(UiStrings.widgetAddSmall),
+                    onPressed: () => _requestPin(context, ref, wide: false),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _SettingsCard(
             title: UiStrings.dataSourceSection,
             children: <Widget>[
               const DataSourceSection(showTitle: false),
@@ -258,11 +305,12 @@ class _ChoiceChips<T> extends StatelessWidget {
                     selectedColor: theme.colorScheme.primary.withValues(
                       alpha: 0.14,
                     ),
-                    backgroundColor: Colors.white.withValues(alpha: 0.55),
+                    backgroundColor: pageFieldColorOf(context)
+                        .withValues(alpha: 0.55),
                     side: BorderSide(
                       color: isSelected
                           ? theme.colorScheme.primary.withValues(alpha: 0.55)
-                          : kPageCardBorder,
+                          : pageCardBorderOf(context),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(UiRadius.pill),

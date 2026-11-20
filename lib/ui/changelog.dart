@@ -14,7 +14,7 @@ class ChangelogEntry {
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
   ChangelogEntry(
     version: '1.2.0',
-    date: '2026-11-16',
+    date: '2026-11-20',
     items: <String>[
       '新增首启隐私同意与独立隐私政策页，未同意前不申请定位',
       '应用更名为「晴岚天气」，换用自有图标（含单色主题图标）',
@@ -27,6 +27,8 @@ const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
       '支持把当天天气做成卡片分享给朋友（不含坐标）',
       '空气质量卡片新增未来 24 小时趋势与最好/最差时段',
       '新增每日天气通知（可选，纯本机定时）',
+      '新增桌面小组件（4×2 / 2×2，显示当前城市天气，点击直达 App）',
+      '新增深色模式，跟随系统深浅色',
       '预警条可点开查看全文、发布机构与有效期',
       '关于页新增开源许可清单、更新日志、反馈渠道与诊断包导出',
     ],

@@ -9,16 +9,18 @@ class PageCard extends StatelessWidget {
     super.key,
     this.padding = const EdgeInsets.all(UiSpacing.lg),
     this.margin,
-    this.color = kPageCardColor,
-    this.borderColor = kPageCardBorder,
+    this.color,
+    this.borderColor,
     this.radius = UiRadius.lg,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
-  final Color color;
-  final Color borderColor;
+
+  /// 为空时跟随主题（P3-6）：浅色白卡 / 深色蓝灰。
+  final Color? color;
+  final Color? borderColor;
   final double radius;
 
   @override
@@ -28,11 +30,11 @@ class PageCard extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        border: Border.all(color: borderColor),
-        boxShadow: kPageCardShadow,
+        border: Border.all(color: borderColor ?? pageCardBorderOf(context)),
+        boxShadow: pageCardShadowOf(context),
       ),
       child: Material(
-        color: color,
+        color: color ?? pageCardColorOf(context),
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),

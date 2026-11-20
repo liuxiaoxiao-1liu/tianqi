@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'domain/models/settings.dart';
 import 'domain/view/view_data.dart';
+import 'domain/widgets/home_widget_data.dart';
 import 'state/cost_notifier.dart';
 import 'state/notification_notifier.dart';
 import 'state/providers.dart';
@@ -16,7 +17,7 @@ import 'ui/navigation/app_route_observer.dart';
 import 'ui/screens/consent_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/strings.dart';
-import 'ui/theme/tokens.dart';
+import 'ui/theme/app_theme.dart';
 
 /// 应用根组件。
 class WeatherApp extends ConsumerStatefulWidget {
@@ -97,10 +98,7 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
     });
 
     // S-04 结论变化 → 自动刷新间隔跟着变（预算越紧，刷得越省）。
-    ref.listen<CostState>(costProvider, (
-      CostState? previous,
-      CostState next,
-    ) {
+    ref.listen<CostState>(costProvider, (CostState? previous, CostState next) {
       if (previous?.intervalMultiplier != next.intervalMultiplier) {
         _scheduler.setCostFactor(next.intervalMultiplier);
       }
@@ -109,7 +107,10 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
     return MaterialApp(
       title: UiStrings.appTitle,
       debugShowCheckedModeBanner: false,
-      theme: _buildTheme(),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      // P3-6：二级页面/对话框跟随系统深浅色；主屏前景仍由写实背景决定。
+      themeMode: ThemeMode.system,
       navigatorObservers: <NavigatorObserver>[appRouteObserver],
       // U-06：极端字号钳制到 3.0，避免布局完全不可用。
       builder: (BuildContext context, Widget? child) =>
@@ -120,15 +121,7 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
       home: const ConsentGate(),
     );
   }
-
-  static ThemeData _buildTheme() {
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: kSeedColor),
-      scaffoldBackgroundColor: const Color(0xFFF7F9FC),
-    );
-  }
 }
-
 
 /// 首启隐私门（P0-4）：未做选择前不构建主屏，因此不会先发定位/网络请求。
 /// 选择结果由 [consentProvider] 持久化，政策版本变化会重新征求同意。
@@ -157,6 +150,7 @@ class _HomeShell extends ConsumerWidget {
     ref.watch(notificationProvider.select((NotificationState s) => s.isLoaded));
 
     // 天气刷新成功（view 变化）→ 用最新数据覆盖每日通知内容；开关关闭时状态层直接忽略。
+    // P2-3：同一次变化也同步到桌面小组件（只写城市/温度/天气文案，不含坐标）。
     ref.listen<WeatherState>(weatherStateProvider, (
       WeatherState? previous,
       WeatherState next,
@@ -164,6 +158,11 @@ class _HomeShell extends ConsumerWidget {
       final ViewData? view = next.view;
       if (view == null || identical(previous?.view, view)) return;
       ref.read(notificationProvider.notifier).onWeatherUpdated(view);
+      unawaited(
+        ref
+            .read(homeWidgetServiceProvider)
+            .update(HomeWidgetData.fromView(view)),
+      );
     });
 
     return const HomeScreen();

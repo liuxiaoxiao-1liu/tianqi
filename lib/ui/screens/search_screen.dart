@@ -149,11 +149,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(UiRadius.lg),
-                  borderSide: const BorderSide(color: kPageCardBorder),
+                  borderSide: BorderSide(color: pageCardBorderOf(context)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(UiRadius.lg),
-                  borderSide: const BorderSide(color: kPageCardBorder),
+                  borderSide: BorderSide(color: pageCardBorderOf(context)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(UiRadius.lg),
@@ -163,7 +163,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                 ),
                 filled: true,
-                fillColor: kPageCardColor,
+                fillColor: pageFieldColorOf(context),
               ),
             ),
           ),

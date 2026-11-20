@@ -13,6 +13,7 @@ import '../data/notifications/notification_service.dart';
 import '../data/repository/weather_repository.dart';
 import '../data/settings/search_history_store.dart';
 import '../data/settings/settings_store.dart';
+import '../data/widgets/home_widget_service.dart';
 import '../domain/models/legal_consent.dart';
 import '../domain/search/history.dart';
 import '../domain/models/settings.dart';
@@ -122,7 +123,9 @@ final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
 );
 
 /// 成本守门结论（P1-2 / P4-7）：由月预算与本月已用请求数推导。
-final costProvider = NotifierProvider<CostNotifier, CostState>(CostNotifier.new);
+final costProvider = NotifierProvider<CostNotifier, CostState>(
+  CostNotifier.new,
+);
 
 /// 隐私同意状态（P0-4）：未决定时主屏不构建。
 final consentProvider = NotifierProvider<ConsentNotifier, LegalConsent>(
@@ -171,3 +174,10 @@ final notificationProvider =
     NotifierProvider<NotificationNotifier, NotificationState>(
       NotificationNotifier.new,
     );
+
+// ---------------- P2-3 桌面小组件 ----------------
+
+/// 桌面小组件的平台桥（测试 override 成 FakeHomeWidgetService）。
+final homeWidgetServiceProvider = Provider<HomeWidgetService>(
+  (ref) => const PlatformHomeWidgetService(),
+);

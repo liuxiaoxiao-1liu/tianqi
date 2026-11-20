@@ -57,6 +57,31 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- P2-3 桌面小组件：4×2 与 2×2 两个入口，共用一份本机数据。
+             数据只含城市/温度/天气文案，不含坐标；不联网、不启动 Flutter engine。 -->
+        <receiver
+            android:exported="false"
+            android:label="晴岚天气 4×2"
+            android:name=".WeatherWidgetWideProvider">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_wide_info" />
+        </receiver>
+        <receiver
+            android:exported="false"
+            android:label="晴岚天气 2×2"
+            android:name=".WeatherWidgetSmallProvider">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_small_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

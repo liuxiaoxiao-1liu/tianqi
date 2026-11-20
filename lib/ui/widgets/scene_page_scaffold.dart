@@ -82,7 +82,10 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
             ? Brightness.light
             : Brightness.dark,
         systemNavigationBarColor: theme.scaffoldBackgroundColor,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        // P3-6：深色页底配浅色导航栏图标，否则图标与背景同色。
+        systemNavigationBarIconBrightness: theme.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: Scaffold(
         resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,

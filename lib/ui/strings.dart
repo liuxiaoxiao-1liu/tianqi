@@ -130,17 +130,24 @@ abstract final class UiStrings {
   static const String dailyNotification = '每日天气通知';
   static const String dailyNotificationHint =
       '每天 07:30 用当天天气提醒你一次；不常驻后台，重启后自动恢复。';
-  static const String notificationPermissionDenied =
-      '系统未允许通知，可到系统设置里为晴岚天气开启。';
+  static const String notificationPermissionDenied = '系统未允许通知，可到系统设置里为晴岚天气开启。';
   static const String notificationScheduled = '已开启每日天气通知';
   static const String notificationCancelled = '已关闭每日天气通知';
+
+  // 桌面小组件（P2-3）
+  static const String widgetSection = '桌面小组件';
+  static const String widgetHint =
+      '把当前城市的天气放在桌面，点击直接打开 App。小组件只显示城市、温度与天气，不含坐标。';
+  static const String widgetAddWide = '添加 4×2';
+  static const String widgetAddSmall = '添加 2×2';
+  static const String widgetPinRequested = '已请求添加，请在桌面确认';
+  static const String widgetPinUnsupported = '当前桌面不支持一键添加，请在桌面长按空白处选择「小组件」添加。';
 
   static const String motionSection = '显示与动效';
   static const String reduceMotion = '减少动效';
   static const String reduceMotionHint = '关闭列表错峰动画与数值过渡。';
   static const String sceneBackground = '写实场景背景';
-  static const String sceneBackgroundHint =
-      '关闭后使用天气渐变背景，更省电（雨/雪/雾/雷场景会逐帧动画）。';
+  static const String sceneBackgroundHint = '关闭后使用天气渐变背景，更省电（雨/雪/雾/雷场景会逐帧动画）。';
   static const String realtimeAqi = '并排显示实时 AQI 口径';
   static const String realtimeAqiHint = '默认使用 24 小时均值（国标口径）；打开后多显示一行 1 小时值。';
   static const String aboutSection = '关于';
@@ -154,14 +161,12 @@ abstract final class UiStrings {
   static const String feedbackTitle = '反馈与建议';
   static const String feedbackSubtitle = '通过应用商店页留言，或发邮件给我们';
   static const String feedbackCopied = '反馈邮箱已复制';
-  static const String feedbackNoEmail =
-      '当前构建未内置反馈邮箱，请通过应用商店页的「联系开发者」留言。';
+  static const String feedbackNoEmail = '当前构建未内置反馈邮箱，请通过应用商店页的「联系开发者」留言。';
 
   /// 反馈邮箱。留空时「反馈与建议」会提示走商店留言（发布前建议填写）。
   static const String feedbackEmail = '';
   static const String diagnosticsExport = '导出诊断包';
-  static const String diagnosticsExportSubtitle =
-      '版本、缓存、预算与最近错误（不含坐标与城市名）';
+  static const String diagnosticsExportSubtitle = '版本、缓存、预算与最近错误（不含坐标与城市名）';
   static const String diagnosticsCopied = '诊断包已复制到剪贴板';
   static const String diagnosticsFailed = '诊断包导出失败';
 
@@ -182,7 +187,7 @@ abstract final class UiStrings {
       '两者都不上传、也不参与系统云备份。';
   static const String privacyMore = '查看完整隐私政策';
 
-  /// 隐私文案必须与实现逐条对应（2026-11-16 校正，见 设计文档 §5.3 / 06 D-16）：
+  /// 隐私文案必须与实现逐条对应（2026-11-20 校正，见 设计文档 §5.3 / 06 D-16）：
   /// 坐标确实落盘——`Snapshot.toCacheJson()` 写入 `location.toJson()`（缓存键与离线展示需要），
   /// `LocationService` 另存 `location:lastKnown` 48h；两者都只在本机应用目录、不上报。
   /// 改动实现（例如缓存去掉 lat/lon）必须同步改这段文案，`test/ui/legal_sections_test.dart` 会拦住回退。
@@ -197,8 +202,7 @@ abstract final class UiStrings {
   static const String consentPointLocation =
       '定位是可选的，只用于取当前城市的天气。坐标只会随天气缓存存在本机，'
       '并另存「上次位置」最长 48 小时；不上传、不参与系统云备份。';
-  static const String consentPointData =
-      '不收集账号、设备标识、位置历史与使用行为，不做任何统计上报。';
+  static const String consentPointData = '不收集账号、设备标识、位置历史与使用行为，不做任何统计上报。';
   static const String consentPointCamera =
       '加速度计只用于「写实背景」的视差，读数不落盘、不出设备；关闭写实背景后即停止读取。';
   static const String consentMore = '阅读完整隐私政策';
@@ -210,16 +214,15 @@ abstract final class UiStrings {
 
   // 隐私政策页（P0-3）
   static const String privacyPolicyTitle = '隐私政策';
-  static const String privacyPolicyUpdated = '更新日期：2026-11-16';
-  static const String privacyPolicyEffective = '生效日期：2026-11-16';
+  static const String privacyPolicyUpdated = '更新日期：2026-11-20';
+  static const String privacyPolicyEffective = '生效日期：2026-11-20';
   static const String privacyPolicyVersion = '政策版本：1.0';
 
   /// 隐私问题联系方式。留空时页面显示「以应用商店页公示的联系方式为准」——
   /// 正式发布前请在商店后台公示一个可达的邮箱，或在这里填写。
   static const String privacyContactEmail = '';
   static const String consentRevoke = '撤回隐私同意';
-  static const String consentRevokeHint =
-      '撤回后下次启动会重新征求同意；不会删除已有的本地缓存。';
+  static const String consentRevokeHint = '撤回后下次启动会重新征求同意；不会删除已有的本地缓存。';
   static const String consentRevokeTitle = '撤回隐私同意？';
   static const String consentRevokeBody = '撤回后本应用会在下次启动时重新征求同意。本地缓存不会被删除。';
 

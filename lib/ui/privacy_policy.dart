@@ -12,7 +12,7 @@ class PrivacyClause {
   final String body;
 }
 
-const String kPrivacyPolicyUpdatedAt = '2026-11-16';
+const String kPrivacyPolicyUpdatedAt = '2026-11-20';
 
 /// 联系方式：留空表示「以应用商店页公示的联系方式为准」。
 const String kPrivacyContactEmail = UiStrings.privacyContactEmail;
@@ -43,6 +43,8 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
     '全部数据存在本机应用私有目录（SharedPreferences），其他应用无法读取。'
         '本应用不上传、不同步、不备份你的数据到云端：'
         '系统级自动备份与设备间迁移已通过 android:allowBackup="false" 与备份排除规则关闭。\n'
+        '桌面小组件读取同一份本机数据，只显示城市、温度与天气文案，不含坐标；'
+        '小组件本身不联网、不启动后台服务。\n'
         '若某个构建启用了「API 转发层」（用于避免把接口密钥放进安装包），天气请求会先到转发层再到和风；'
         '转发层只转发请求、按 IP 限频，不记录查询内容、不用于追踪。',
   ),
