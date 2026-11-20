@@ -170,20 +170,20 @@ void main() {
     });
   });
 
-  group('P1-9 未来 15 天', () {
-    test('接口参数与列表上限都是 15', () {
-      expect(QWeatherApi.forecastDays, 15);
-      expect(kMaxForecastDays, 15);
+  group('P1-9 预报天数固定 7 天', () {
+    test('接口参数与列表上限都是 7', () {
+      expect(QWeatherApi.forecastDays, 7);
+      expect(kMaxForecastDays, 7);
       final api = QWeatherApi(host: 'h.qweatherapi.com', apiKey: 'k');
       expect(
         api.dailyUri(const GeoPoint(30.294, 120.164)).queryParameters['days'],
-        '15',
+        '7',
       );
     });
 
     test('标题跟着数据走，不写死「7 天」', () {
-      expect(UiStrings.dailyTitle(15), '未来 15 天');
       expect(UiStrings.dailyTitle(7), '未来 7 天');
+      expect(UiStrings.dailyTitle(10), '未来 10 天');
     });
   });
 

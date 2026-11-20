@@ -16,6 +16,8 @@ data class WeatherWidgetData(
     val highLow: String,
     val updated: String,
     val icon: String,
+    /** 写入时刻（epoch millis），0 表示从未写入过 / 旧版本遗留数据。 */
+    val updatedAtMillis: Long = 0L,
 )
 
 object WeatherWidgetStore {
@@ -26,6 +28,7 @@ object WeatherWidgetStore {
     private const val KEY_HIGH_LOW = "highLow"
     private const val KEY_UPDATED = "updated"
     private const val KEY_ICON = "icon"
+    private const val KEY_UPDATED_AT_MILLIS = "updatedAtMillis"
 
     private const val DEFAULT_CITY = "晴岚天气"
     private const val DEFAULT_TEMP = "—"
@@ -33,6 +36,8 @@ object WeatherWidgetStore {
 
     fun save(context: Context, args: Map<*, *>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // 写入时刻只用于小组件判断「数据较旧」，不参与展示、不含任何位置信息。
+        val updatedAtMillis = System.currentTimeMillis()
         prefs.edit()
             .putString(KEY_CITY, clean(args["city"], DEFAULT_CITY, 32))
             .putString(KEY_TEMP, clean(args["temp"], DEFAULT_TEMP, 16))
@@ -40,6 +45,7 @@ object WeatherWidgetStore {
             .putString(KEY_HIGH_LOW, clean(args["highLow"], "", 32))
             .putString(KEY_UPDATED, clean(args["updated"], "", 32))
             .putString(KEY_ICON, clean(args["icon"], "unknown", 24))
+            .putLong(KEY_UPDATED_AT_MILLIS, updatedAtMillis)
             .apply()
     }
 
@@ -52,6 +58,7 @@ object WeatherWidgetStore {
             highLow = prefs.getString(KEY_HIGH_LOW, null) ?: "",
             updated = prefs.getString(KEY_UPDATED, null) ?: "",
             icon = prefs.getString(KEY_ICON, null) ?: "unknown",
+            updatedAtMillis = prefs.getLong(KEY_UPDATED_AT_MILLIS, 0L),
         )
     }
 

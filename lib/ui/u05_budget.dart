@@ -90,8 +90,8 @@ const double kSceneLightningCycleS = 4.6;
 /// 逐小时单元格宽度（dp）。24 点横向滚动只建可视区（Row 的 widget 数固定 24，量级可控）。
 const double kHourCellWidth = 56;
 
-/// 未来天气列表最多渲染条数（P1-9：7 → 15，与 QWeatherApi.forecastDays 对齐）。
-const int kMaxForecastDays = 15;
+/// 未来天气列表最多渲染条数（与 QWeatherApi.forecastDays、W-08、C-06 对齐；套餐上限见 qweather_api.dart 注释）。
+const int kMaxForecastDays = 7;
 
 // ---- 叠加层映射系数（强度/湿度/风 → alpha 与滚动速度）----
 // 集中在这里是为了能一条命令调参（改完跑 `flutter run` 看效果），不要让公式散在 paint 里。

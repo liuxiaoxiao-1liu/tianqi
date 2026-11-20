@@ -65,7 +65,7 @@ same_number lib/domain/models/legal_consent.dart "kPrivacyPolicyVersion = '[0-9.
 
 echo "== 3. 关键常量 =="
 same_number lib/data/api/qweather_api.dart "forecastDays = [0-9]+" lib/ui/u05_budget.dart "kMaxForecastDays = [0-9]+" "预报天数常量两处一致"
-has lib/data/api/qweather_api.dart "forecastDays = 15" "预报天数 = 15（P1-9）"
+has lib/data/api/qweather_api.dart "forecastDays = 7" "预报天数 = 7（套餐上限/产品决策）"
 same_number lib/domain/cache_policy/c01_cache_key.dart "kCacheSchemaVersion = [0-9]+" docs/02-接口与数据契约.md "schemaVersion: int .*当前 [0-9]+" "缓存 schema 版本与契约文档一致"
 
 echo "== 4. 依赖与合规清单 =="

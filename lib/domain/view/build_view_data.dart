@@ -126,7 +126,8 @@ ViewData buildViewData({
     padBottom: 0,
   ).map((p) => (x: p.x, y: p.y)).toList();
 
-  // W-08 日温归一（只取展示的 7 天）
+  // W-08 日温归一（只取展示的 7 天）：7 与 `QWeatherApi.forecastDays` 一致；
+  // domain 不能 import ui（也不能反向依赖 data 常量），故保留字面量。
   final days = data.daily
       .where((d) => d.time >= todayStart - 86400)
       .take(7)

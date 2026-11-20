@@ -1,4 +1,5 @@
 // 主屏区块：未来 7 天列表（W-08/W-12 + U-08 错峰动画 + U-06 字号策略）。
+// 条数上限 `kMaxForecastDays`（=7，与套餐/缓存一致）。
 // 每天的温度条用 rangeL/rangeR 画冷暖段，跨天可比。
 import 'dart:math' as math;
 
@@ -63,7 +64,7 @@ class _DailyListState extends State<DailyList> {
             padding: const EdgeInsets.symmetric(horizontal: UiSpacing.lg),
           ),
           const SizedBox(height: UiSpacing.xs),
-          // U-05：条数固定（7/15 天由 kMaxForecastDays 决定），用 Column 比嵌套 ListView 更可控。
+          // U-05：条数固定（7 天，由 kMaxForecastDays 决定），用 Column 比嵌套 ListView 更可控。
           for (var i = 0; i < visible.length; i++)
             StaggeredEntry(
               key: ValueKey<int>(visible[i].time),

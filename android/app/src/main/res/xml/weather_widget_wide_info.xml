@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    updatePeriodMillis = 1800000（30 分钟，系统允许的最小值）。
+    系统只会调用 onUpdate 让小组件重新读本地 SharedPreferences 并重绘；
+    不会联网、不定位、也不启动 Flutter engine，真正取数仍由 App 内 Flutter 侧写入。
+    这个定期重绘的作用是让「· 数据较旧」标记（超过 6 小时未刷新）最多 30 分钟后自动出现。
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_wide_description"
     android:initialLayout="@layout/widget_weather_wide"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/widget_preview_wide"
     android:previewLayout="@layout/widget_weather_wide"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

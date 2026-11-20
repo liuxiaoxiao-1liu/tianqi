@@ -21,7 +21,7 @@ abstract final class UiStrings {
   static const String forecastMissing = '预报缺段';
   static const String hourlyTitle = '逐小时';
 
-  /// 天数由数据决定（P1-9：7 天 → 15 天，文案不能写死）。
+  /// 天数由数据决定（套餐上限 7 天，文案不能写死）。
   static String dailyTitle(int days) => '未来 $days 天';
   static const String dailyProbability = '降水概率';
   static const String dailyUv = '紫外线';

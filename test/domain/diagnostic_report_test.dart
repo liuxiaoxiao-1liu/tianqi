@@ -26,7 +26,7 @@ String _report({
   consentStatus: '已同意（含定位）',
   aqiMode: '24h 国标',
   sceneBackground: true,
-  forecastDays: 15,
+  forecastDays: 7,
   lastErrorKind: lastErrorKind,
   lastErrorMessage: lastErrorMessage,
   degradedNotes: degradedNotes,

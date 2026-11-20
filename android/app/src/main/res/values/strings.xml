@@ -2,4 +2,6 @@
 <resources>
     <string name="widget_small_description">晴岚天气 2×2：当前城市天气</string>
     <string name="widget_wide_description">晴岚天气 4×2：当前城市天气</string>
+    <!-- 「更新时间」行：数据超过 6 小时未刷新时在原文案后追加此标记。%1$s 为原始更新时间文案。 -->
+    <string name="widget_updated_stale">%1$s · 数据较旧</string>
 </resources>

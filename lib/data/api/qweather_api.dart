@@ -63,8 +63,17 @@ class QWeatherApi {
   /// 预报小时数：24h 足够首页窗口（W-06）+ 未来 6h 降水判断（W-16）。
   static const int forecastHours = 24;
 
-  /// 预报天数：15 天（P1-9；和风 v1 daily 支持 15d/30d）。
-  static const int forecastDays = 15;
+  /// 预报天数：7 天（产品决策固定）。
+  ///
+  /// 为什么不请求 15 天：和风免费/开发套餐的 `daily` 只支持 7/10 天档，
+  /// 请求 `days=15` 会返回 `HTTP 400 Invalid Parameter`（`invalidParams=["days"]`），
+  /// 并让整条预报链路失败（2026-11-20 真机 + 真实凭据实测）。
+  ///
+  /// 与 W-08（`build_view_data.dart` 视图只取 7 天）、C-06（`c06_lru.dart` 缓存裁到 7 天）
+  /// 保持一致。若日后升级套餐要展示更多天数，必须同时改四处：
+  /// 本常量、`kMaxForecastDays`（ui/u05_budget.dart）、
+  /// `build_view_data.dart` 的 `take(7)`、`c06_lru.dart` 的 `maxDaily`。
+  static const int forecastDays = 7;
 
   /// 直连时带 Key；走转发层时不带（Key 只在服务端，反编译 APK 也拿不到）。
   Map<String, String> get _authHeaders =>

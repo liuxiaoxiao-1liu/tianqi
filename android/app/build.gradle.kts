@@ -55,6 +55,25 @@ android {
     }
 
     buildTypes {
+        // P4-5：debug 包加 `.dev` 后缀，applicationId 变成 com.qinglan.weather.dev，
+        // 与已安装的正式包（com.qinglan.weather）**并存**——集成测试跑在 debug 包上，
+        // 不覆盖正式包、不丢用户数据。release 不加后缀，check_docs.sh 的包名断言不受影响。
+        //
+        // P1-7：profile **不加后缀**（同一时间只能装一个正式包名，用后缀会和 release 的
+        // signingConfig 冲突——实测给 profile 设 applicationIdSuffix 会让 Android 库工程
+        // 的配置阶段直接失败）。改为「profile 用正式签名」：签名一致 → `adb install -r`
+        // 可以直接覆盖安装测帧率，测完再装回 release，数据一直保留。
+        debug {
+            applicationIdSuffix = ".dev"
+        }
+        getByName("profile") {
+            signingConfig =
+                if (hasReleaseKeystore) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
+        }
         release {
             signingConfig =
                 if (hasReleaseKeystore) {

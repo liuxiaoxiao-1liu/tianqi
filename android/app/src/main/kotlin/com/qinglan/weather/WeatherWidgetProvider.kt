@@ -39,6 +39,15 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        /**
+         * 超过这个时长就认为展示数据「较旧」。
+         *
+         * 只做本地时间判断：小组件依旧不联网、不定位，数据仍由 Flutter 侧写入。
+         * 系统的 updatePeriodMillis（30 分钟）只会调 onUpdate 重绘，
+         * 于是最长 30 分钟后「数据较旧」标记就会自己出现。
+         */
+        private const val STALE_AFTER_MILLIS = 6L * 60L * 60L * 1000L
+
         /** 两种规格都要刷新：同一份数据，布局不同。 */
         fun updateAll(context: Context) {
             updateComponent(
@@ -74,11 +83,15 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             val data = WeatherWidgetStore.read(context)
             val views = RemoteViews(context.packageName, layoutRes)
 
+            // 「数据较旧」只在本来就有更新时间、且确实超过 6 小时时追加。
+            // updated 为空 → 整行仍然隐藏（此时 condition 是「打开应用查看天气」引导）。
+            val updatedText = staleAwareUpdatedText(context, data)
+
             views.setTextViewText(R.id.widget_city, data.city)
             views.setTextViewText(R.id.widget_temp, data.temp)
             views.setTextViewText(R.id.widget_condition, data.condition)
             views.setTextViewText(R.id.widget_highlow, data.highLow)
-            views.setTextViewText(R.id.widget_updated, data.updated)
+            views.setTextViewText(R.id.widget_updated, updatedText)
             views.setImageViewResource(R.id.widget_icon, iconFor(data.icon))
             views.setViewVisibility(
                 R.id.widget_highlow,
@@ -86,11 +99,11 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             )
             views.setViewVisibility(
                 R.id.widget_updated,
-                if (data.updated.isEmpty()) View.GONE else View.VISIBLE,
+                if (updatedText.isEmpty()) View.GONE else View.VISIBLE,
             )
             views.setContentDescription(
                 R.id.widget_root,
-                listOf(data.city, data.temp, data.condition, data.highLow)
+                listOf(data.city, data.temp, data.condition, data.highLow, updatedText)
                     .filter { it.isNotEmpty() }
                     .joinToString(" "),
             )
@@ -107,6 +120,24 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
             manager.updateAppWidget(appWidgetId, views)
+        }
+
+        /**
+         * 「更新时间」行文案：超过 [STALE_AFTER_MILLIS] 未刷新时追加「· 数据较旧」。
+         *
+         * 纯本地判断，不联网也不触发 Flutter 刷新；updatedAtMillis == 0（从没写过 /
+         * 旧版本遗留数据）时保持原样，避免把引导文案误标成旧数据。
+         */
+        private fun staleAwareUpdatedText(
+            context: Context,
+            data: WeatherWidgetData,
+        ): String {
+            if (data.updated.isEmpty()) return ""
+            if (data.updatedAtMillis <= 0L) return data.updated
+            val age = System.currentTimeMillis() - data.updatedAtMillis
+            // age < 0 说明系统时间被往回调过，同样按「无法判断」处理，不误报。
+            if (age <= STALE_AFTER_MILLIS) return data.updated
+            return context.getString(R.string.widget_updated_stale, data.updated)
         }
 
         /** W-03 iconKey → 本地矢量图；未知类型退回云朵，不显示空白。 */
