@@ -129,18 +129,19 @@ lib/
 
 ## 质量门禁现状
 
-- `dart analyze`：零告警
-- 真机（OnePlus PLR110 / Android 16）：`integration_test` **4/4 通过**；profile 帧时 P50 2.82ms / P90 6.13ms / P99 30.98ms（>32ms 1.43%）；release 冷启动 TotalTime 204–238ms
-- `flutter test`：**1165** 条用例全绿（含和风 v1 字段/单位映射、模型级 T-03 校验、预警/AQI/分钟级/生活指数/AQI 趋势解码、发布验收口径、通知与调度分支、桌面小组件、深色主题）
-- E-08 分层检查：通过（扫描 **172** 个文件，跳过生成代码）
-- domain 覆盖率 **93.4%**（E-06 要求 ≥90%），state **83.1%**，全仓库 **83.7%**（6794/8115，`scripts/coverage.sh`）
-- release 包体 **arm64 23.1MB / armv7 21.0MB**（E-01 预算 25MB/ABI）
-- 真机内存（冷启动 PSS）**写实 147.4MB / 渐变 140.5MB**（U-05 预算 170MB / 150MB）
-- 缓存 schema 升至 **v4**：换源后旧 Open-Meteo 缓存整体作废（首启丢一次缓存），无迁移代码
+> **数字只在一处维护**：[`docs/06` §3](docs/06-实现与验收.md)。这里只留结论，避免多处抄写漂移
+> （2026-11 曾出现 README / docs/06 / docs/07 / CHANGELOG 四处数字不一致）。
 
-真机已用真实凭证验收（首页/AQI/预警/中文搜索/冷启动）。验收细节与真机记录见 [`docs/06-实现与验收.md`](docs/06-实现与验收.md)。
+- `dart analyze` 零告警；`tool/layer_check.dart` 分层检查通过（层数 core→domain→data→state→ui）
+- `scripts/check_docs.sh` 38 条断言全绿（包名/签名/隐私承诺/常量/依赖/规模）
+- `flutter test` 全绿；用例数、覆盖率、包体、冷启动与帧时数字见 `docs/06` §3 与 §7
+- 真机（OnePlus PLR110 / Android 16）已验证：端到端 4/4、分享面板、定位锁定（福建省·湖里）、
+  桌面小组件真实数据、深色模式与隐私文案一致
 
-界面截图：[`docs/screenshots/`](docs/screenshots)——`50`–`54` 是 v1.1 写实场景（主屏/设置/城市/搜索/关掉背景的对照），
-`01`–`49` 是 v1.0 渐变期的功能路径基线。
+验收细节与真机记录见 [`docs/06`](docs/06-实现与验收.md)；发布待办见 [`docs/07`](docs/07-发布待办清单.md)；
+历史归档（多源架构、逐屏验收记录、发布执行记录）在 [`docs/archive/`](docs/archive/)。
+
+界面截图：[`docs/screenshots/`](docs/screenshots)——`55`–`65` 是现行基线（2026-11-20/21），
+`01`–`54` 是 v1.0/v1.1 的历史基线（逐屏手记见 [`docs/archive/06`](docs/archive/06-真机验收记录（历史）.md)）。
 
 ![写实场景：晴夜主屏（摄于 OnePlus PLR110，1272×2800）](docs/screenshots/50-scene-home-clear-night.png)
