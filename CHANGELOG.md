@@ -3,6 +3,29 @@
 本文件面向开发者与商店「版本说明」，用户可见的简短版在 `lib/ui/changelog.dart`（关于页 → 更新日志）。
 两处需同步。
 
+## 1.2.2 — 2026-11-21（定位修复）
+
+### 修复
+
+- **ColorOS / 国内 ROM 上「定位永远失败、开局锁在上海」**（真机 OnePlus PLR110 / Android 16 复现）。
+  根因：geolocator 在检测到 GMS 时默认走 `FusedLocationProviderClient`，而 ColorOS 把
+  `Location Controller Extra Package: com.google.android.gms` 标为 **[disabled]**，
+  第三方应用通过 fused 的请求拿不到任何回调（`getCurrentPosition` 超时、
+  `getLastKnownPosition` 返回 null），降级链只能落到默认城市；而系统自己的
+  `network` 定位一直正常，它属于 AOSP `LocationManager`。
+  修法：`position_source.dart` 改为先用 `AndroidSettings(forceLocationManager: true)`
+  走 AOSP LocationManager（当前/最近已知位置都走它），fused 只留 3s 短超时兜底。
+  真机验证：定位到「福建省·思明」并反查城市名成功。
+- **当前位置的区县可能不准**：原来只申请 `ACCESS_COARSE_LOCATION`，Android 12+ 会把粗略坐标
+  按 ~2km 栅格模糊，坐标落在相邻区县时名字会错（真机：人在湖里、显示思明）。现在位置权限改为
+  **可选「大致 / 精确」**（新增 `ACCESS_FINE_LOCATION`），选精确时定位精度阶梯升到
+  `high → medium → low`，区县识别恢复正常；选「大致」也能用，只是区县可能不准。
+  隐私政策随之更新到 **1.1**，App 会重新征求一次同意；并补了 4 条单测锁住
+  「旧版本同意作废 / 当前版本保留选择 / 无记录重新征求 / 写入带当前版本」。
+- **定位失败提示一闪而过**：原来是一个 4 秒、贴在屏幕最底部的 SnackBar，用户几乎看不到。
+  现改为失败时 7 秒，并带动作按钮——权限被拒→「去设置」，其它失败→「去搜索」；
+  首页与城市页两处「重新定位」一致。
+
 ## 1.2.1 — 2026-11-21（瘦身清理）
 
 只做减法：删掉对用户没有意义、或者同屏重复的东西，并清掉已经没人调用的代码。

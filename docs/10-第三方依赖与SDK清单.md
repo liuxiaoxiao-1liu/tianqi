@@ -16,7 +16,7 @@
 | 3 | `shared_preferences` | 2.5.6 | 本机键值存储（设置/城市/缓存/通知开关） | 否（数据只在本机） | https://pub.dev/packages/shared_preferences |
 | 4 | `timezone` | 0.11.2 | 时区数据库（T-01 时间基 + 每日通知的本地时间） | 否 | https://pub.dev/packages/timezone |
 | 5 | `intl` | 0.20.3 | 数字/日期格式化 | 否 | https://pub.dev/packages/intl |
-| 6 | `geolocator` | 14.0.1 | 粗略定位与权限申请 | **只取坐标**，不自带上报 | https://pub.dev/packages/geolocator |
+| 6 | `geolocator` | 14.0.1 | 定位（大致/精确可选）与权限申请 | **只取坐标**，不自带上报 | https://pub.dev/packages/geolocator |
 | 7 | `material_ui` | 1.11.0 | Flutter 3.50 起的官方 Material 库 | 否 | https://pub.dev/packages/material_ui |
 | 8 | `sensors_plus` | 7.1.1 | 加速度计（仅背景视差，读数不落盘） | 否 | https://pub.dev/packages/sensors_plus |
 | 9 | `share_plus` | 13.3.1 | 调系统分享面板发天气卡片 | 否（分享内容由用户主动选择） | https://pub.dev/packages/share_plus |
@@ -46,12 +46,13 @@
 | 权限 | 类型 | 用途 | 可拒绝 |
 |---|---|---|---|
 | `android.permission.INTERNET` | 普通 | 请求天气数据 | 必需 |
-| `android.permission.ACCESS_COARSE_LOCATION` | 危险（运行时） | 取当前城市天气所必需的粗略位置 | 可拒绝，拒绝后手动选城市 |
+| `android.permission.ACCESS_COARSE_LOCATION` | 危险（运行时） | 取当前城市天气（大致位置） | 可拒绝，拒绝后手动选城市 |
+| `android.permission.ACCESS_FINE_LOCATION` | 危险（运行时） | 把当前城市精确到区县（系统弹窗选「精确」时才生效） | 可拒绝，选「大致」自动降级 |
 | `android.permission.POST_NOTIFICATIONS` | 危险（Android 13+ 运行时） | 「每日天气通知」开关打开时才申请 | 可拒绝，拒绝后开关回滚 |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | 普通 | 重启后恢复本地定时通知（插件 receiver） | 无需用户授权 |
 | `android.permission.VIBRATE` | 普通 | 通知震动（随插件合入） | 无需用户授权 |
 
-**未申请**：精确位置、后台位置、读取/写入外部存储、相机、麦克风、通讯录、电话状态、
+**未申请**：后台位置、读取/写入外部存储、相机、麦克风、通讯录、电话状态、
 读取应用列表、精确闹钟（`SCHEDULE_EXACT_ALARM`，我们用非精确排程避开该权限）。
 
 > 合并后还可能看到一条**应用内部**权限

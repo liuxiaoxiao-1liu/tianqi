@@ -13,6 +13,15 @@ class ChangelogEntry {
 
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
   ChangelogEntry(
+    version: '1.2.2',
+    date: '2026-11-21',
+    items: <String>[
+      '修复 ColorOS 等国内 ROM 上定位永远失败：改走系统定位通道，不再依赖 Google 定位服务',
+      '位置权限改为可选「大致 / 精确」：选精确可把当前城市精确到区县（隐私政策更新到 1.1）',
+      '定位失败提示从 4 秒延长到 7 秒，并可直接「去搜索」或「去设置」',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.2.1',
     date: '2026-11-21',
     items: <String>[

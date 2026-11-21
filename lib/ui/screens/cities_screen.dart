@@ -48,11 +48,29 @@ class _CitiesScreenState extends ConsumerState<CitiesScreen> {
     final notifier = ref.read(cityListProvider.notifier);
     final ok = await notifier.relocalize();
     if (!mounted) return;
+    final denied = ref.read(cityListProvider).locationPermissionDenied;
     final message = ok
         ? UiStrings.relocated
         : (ref.read(cityListProvider).lastMessage ?? UiStrings.relocate);
     if (!ok) notifier.clearMessage();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: Duration(seconds: ok ? 4 : 7),
+        action: ok
+            ? null
+            : SnackBarAction(
+                label: denied ? UiStrings.openSettings : UiStrings.goSearch,
+                onPressed: denied
+                    ? () => ref.read(positionSourceProvider).openAppSettings()
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SearchScreen(),
+                        ),
+                      ),
+              ),
+      ),
+    );
   }
 
   @override

@@ -73,6 +73,7 @@ for dep in flutter_riverpod http shared_preferences timezone intl geolocator mat
   has docs/10-第三方依赖与SDK清单.md "\`$dep\`" "依赖清单覆盖 $dep"
 done
 has docs/10-第三方依赖与SDK清单.md "ACCESS_COARSE_LOCATION" "依赖清单写明定位权限"
+has docs/10-第三方依赖与SDK清单.md "ACCESS_FINE_LOCATION" "依赖清单写明可选精确位置权限"
 has docs/10-第三方依赖与SDK清单.md "POST_NOTIFICATIONS" "依赖清单写明通知权限"
 has docs/10-第三方依赖与SDK清单.md "VIBRATE" "依赖清单写明震动权限"
 has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"

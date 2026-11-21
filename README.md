@@ -123,7 +123,7 @@ lib/
 | 接入版本 | 天气/空气质量/预警用 **v1**（字段带单位与概率），分钟级用 **v7**（`/v7/minutely/5m`），城市搜索用 **GeoAPI v2** |
 | 能力位 | forecast/hourly/daily/minutely/alert/aqiCn/geocode 全部实现；预警/官方 AQI 不再降级 |
 | 署名 | 设置页/关于页按《注明来源》条款标注和风天气并附链接；预警保留原始发布机构与时间 |
-| 隐私 | 权限只有 `INTERNET` / `ACCESS_COARSE_LOCATION` / `POST_NOTIFICATIONS`（开通知才申请）/ `RECEIVE_BOOT_COMPLETED` / `VIBRATE`；坐标只保存在本机（缓存快照 + `location:lastKnown` 48h，过期即删），**不上传、不参与系统云备份**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（2026-11-16 修正；权限以 `docs/10` 与 release 合并清单为准） |
+| 隐私 | 权限只有 `INTERNET` / `ACCESS_COARSE_LOCATION`（大致）/ `ACCESS_FINE_LOCATION`（精确，可选）/ `POST_NOTIFICATIONS`（开通知才申请）/ `RECEIVE_BOOT_COMPLETED` / `VIBRATE`；坐标只保存在本机（缓存快照 + `location:lastKnown` 48h，过期即删），**不上传、不参与系统云备份**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（2026-11-16 修正；权限以 `docs/10` 与 release 合并清单为准） |
 | 地理数据红线 | 不做本地城市库/索引（05 §9）；搜索只按用户查询实时请求，L-07 缓存 ≤50 条 |
 
 > ⚠️ 和风免费额度 5 万次/月，但**一轮刷新约 7 次 HTTP**（预报拆 3 个端点 + 预警 + AQI + AQI 趋势 + 分钟级）→ 1,000 DAU 的月成本需按实际轮次估算，刷新间隔调档见 `docs/05` §5.2b。

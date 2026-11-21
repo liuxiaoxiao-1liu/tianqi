@@ -104,11 +104,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     final notifier = ref.read(cityListProvider.notifier);
     final ok = await notifier.relocalize();
     if (!mounted) return;
+    final denied = ref.read(cityListProvider).locationPermissionDenied;
     final message = ok
         ? UiStrings.relocated
         : (ref.read(cityListProvider).lastMessage ?? UiStrings.relocate);
     if (!ok) notifier.clearMessage();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        // 失败时默认 4 秒太短、又贴在屏幕最底部，用户容易只看到一闪而过。
+        duration: Duration(seconds: ok ? 4 : 7),
+        action: ok
+            ? null
+            : SnackBarAction(
+                label: denied ? UiStrings.openSettings : UiStrings.goSearch,
+                onPressed: denied
+                    ? () => ref.read(positionSourceProvider).openAppSettings()
+                    : _openSearch,
+              ),
+      ),
+    );
   }
 
   void _openSettings() {

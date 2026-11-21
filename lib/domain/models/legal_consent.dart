@@ -14,7 +14,7 @@ enum ConsentStatus {
 }
 
 /// 隐私政策版本：政策条款变更时递增，旧版本的同意作废并重新征求。
-const String kPrivacyPolicyVersion = '1.0';
+const String kPrivacyPolicyVersion = '1.1';
 
 class LegalConsent {
   const LegalConsent({required this.status, required this.isLoaded});

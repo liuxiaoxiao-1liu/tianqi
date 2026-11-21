@@ -21,7 +21,8 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
     '本应用不收集：账号、手机号、设备标识（IMEI/OAID/IDFA 等）、通讯录、相册、'
         '剪贴板、使用行为与埋点数据。本应用没有广告 SDK、没有统计 SDK、没有推送 SDK。\n'
         '本应用只在为完成「查天气」这一必需功能时，处理以下两类信息：\n'
-        '1. 位置：你在授权后提供的粗略坐标（ACCESS_COARSE_LOCATION），或你手动搜索/选择的城市；\n'
+        '1. 位置：你在授权后提供的坐标（精确或大致，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION），'
+        '或你手动搜索/选择的城市；\n'
         '2. 你主动设置的内容：单位、刷新间隔、数据预算、城市列表等偏好。',
   ),
   PrivacyClause(
@@ -63,8 +64,10 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
   PrivacyClause(
     '八、权限说明',
     '网络（INTERNET）：请求天气数据所必需。\n'
-        '粗略位置（ACCESS_COARSE_LOCATION）：可选，可在系统设置中随时撤回，撤回后仍可手动选城市。\n'
-        '本应用不申请精确位置、后台位置、读写存储、相机、麦克风、通讯录等权限。\n'
+        '位置（ACCESS_COARSE_LOCATION 必选、ACCESS_FINE_LOCATION 可选）：可在系统弹窗里选「大致」或「精确」，'
+        '也可随时在系统设置中撤回，撤回后仍可手动选城市。精确位置只用于把当前城市精确到区县，'
+        '不用于追踪或上报。\n'
+        '本应用不申请后台位置、读写存储、相机、麦克风、通讯录等权限。\n'
         '「分享天气卡片」由你主动触发：卡片只含城市、温度与天气，不含坐标；图片交给系统分享面板，本应用不上传。\n'
         '通知权限（Android 13+）：只有你打开「每日天气通知」时才会申请；通知内容在本机构造，不经过任何推送服务。',
   ),

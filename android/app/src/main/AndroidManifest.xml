@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 隐私最小化（设计文档 §5.3）：仅 INTERNET + 粗略定位，不申请精确位置 -->
+    <!-- 隐私最小化（设计文档 §5.3）：仅 INTERNET + 位置。
+         精确位置是「可选」的：系统弹窗里选「大致」就只给粗略坐标，功能不受影响。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- P2-2 每日通知：Android 13+ 运行时通知权限；开机后重排本地定时通知 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

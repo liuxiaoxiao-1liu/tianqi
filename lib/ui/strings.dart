@@ -144,7 +144,7 @@ abstract final class UiStrings {
   static const String sceneBackgroundHint = '关闭后使用渐变背景，更省电。';
   static const String aboutEntry = '关于天气与数据来源';
   static const String version = '版本';
-  static const String appVersion = '1.2.1';
+  static const String appVersion = '1.2.2';
   static const String changelogTitle = '更新日志';
   static const String licensesTitle = '开源许可';
 
@@ -175,7 +175,8 @@ abstract final class UiStrings {
   /// `LocationService` 另存 `location:lastKnown` 48h；两者都只在本机应用目录、不上报。
   /// 改动实现（例如缓存去掉 lat/lon）必须同步改这段文案，`test/ui/legal_sections_test.dart` 会拦住回退。
   static const String privacyBody = privacySummary;
-  static const String permissionNote = '仅申请网络与可选的位置权限；不给定位权限也能手动添加城市。';
+  static const String permissionNote =
+      '仅申请网络与可选的位置权限（系统弹窗里可只给「大致位置」）；不给定位权限也能手动添加城市。';
 
   // 首启隐私同意（P0-4）
   static const String consentTitle = '欢迎使用晴岚天气';
@@ -183,7 +184,8 @@ abstract final class UiStrings {
       '这是一款本地优先的天气 App：没有账号、没有广告、没有统计 SDK，天气数据来自和风天气。';
   static const String consentPointsTitle = '在你继续之前，请了解：';
   static const String consentPointLocation =
-      '定位是可选的，只用于取当前城市的天气。坐标只会随天气缓存存在本机，'
+      '定位是可选的，只用于取当前城市的天气；系统弹窗里可以只给「大致位置」，也可给「精确位置」'
+      '把城市精确到区县。坐标只会随天气缓存存在本机，'
       '并另存「上次位置」最长 48 小时；不上传、不参与系统云备份。';
   static const String consentPointData = '不收集账号、设备标识、位置历史与使用行为，不做任何统计上报。';
   static const String consentPointCamera =
@@ -197,9 +199,9 @@ abstract final class UiStrings {
 
   // 隐私政策页（P0-3）
   static const String privacyPolicyTitle = '隐私政策';
-  static const String privacyPolicyUpdated = '更新日期：2026-11-20';
+  static const String privacyPolicyUpdated = '更新日期：2026-11-21';
   static const String privacyPolicyEffective = '生效日期：2026-11-20';
-  static const String privacyPolicyVersion = '政策版本：1.0';
+  static const String privacyPolicyVersion = '政策版本：1.1';
 
   static const String consentRevoke = '撤回隐私同意';
   static const String consentRevokeHint = '撤回后下次启动会重新征求同意；不会删除已有的本地缓存。';
