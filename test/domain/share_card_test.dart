@@ -64,6 +64,8 @@ void main() {
 
   testWidgets('卡片渲染城市、温度、高低温与署名，且不含坐标', (tester) async {
     final view = _view();
+    final RegExpMatch temp = RegExp(r'^(-?\d+(?:\.\d+)?)(.*)$')
+        .firstMatch(view.tempLabel)!;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -78,7 +80,9 @@ void main() {
     );
 
     expect(find.text('浙江·杭州'), findsOneWidget);
-    expect(find.text(view.tempLabel), findsOneWidget);
+    // 温度按主屏的排版拆成「数字 + 单位」两段。
+    expect(find.text(temp.group(1)!), findsOneWidget);
+    expect(find.text(temp.group(2)!), findsOneWidget);
     expect(find.text(view.conditionLabel), findsOneWidget);
     expect(find.text(view.highLowLabel), findsOneWidget);
     expect(find.text(UiStrings.appTitle), findsOneWidget);

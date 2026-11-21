@@ -24,13 +24,11 @@ Future<void> showShareSheet(BuildContext context, ViewData view) {
     builder: (BuildContext sheetContext) {
       final theme = Theme.of(sheetContext);
       return ClipRRect(
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(UiRadius.xl),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: ColoredBox(
-            color: theme.scaffoldBackgroundColor.withValues(alpha: 0.86),
+            color: theme.scaffoldBackgroundColor.withValues(alpha: 0.9),
             child: _ShareSheet(view: view),
           ),
         ),
@@ -93,7 +91,9 @@ class _ShareSheetState extends State<_ShareSheet> {
               UiStrings.sharePreviewTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
               ),
             ),
             const SizedBox(height: UiSpacing.md),
@@ -102,36 +102,72 @@ class _ShareSheetState extends State<_ShareSheet> {
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.contain,
-                  child: RepaintBoundary(
-                    key: _boundaryKey,
-                    child: ShareCard(view: view, colors: colors),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(ShareCard.radius),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 32,
+                          offset: const Offset(0, 14),
+                        ),
+                      ],
+                    ),
+                    child: RepaintBoundary(
+                      key: _boundaryKey,
+                      child: ShareCard(view: view, colors: colors),
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: UiSpacing.md),
-            SizedBox(
-              height: kMinTouchTarget + 4,
-              child: FilledButton.icon(
-                onPressed: _sharing ? null : _share,
-                icon: _sharing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.ios_share, size: 20),
-                label: const Text(UiStrings.share),
+            const SizedBox(height: UiSpacing.lg),
+            FilledButton.icon(
+              onPressed: _sharing ? null : _share,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                // 固定品牌蓝：深色主题的 M3 primary 会偏淡紫，和天气渐变不是一套。
+                backgroundColor: const Color(0xFF3E7FC4),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
+              icon: _sharing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.ios_share, size: 20),
+              label: const Text(UiStrings.share),
             ),
-            const SizedBox(height: UiSpacing.xs),
-            Text(
-              UiStrings.sharePrivacyNote,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.5,
-              ),
+            const SizedBox(height: UiSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(
+                  Icons.lock_outline,
+                  size: 13,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.8,
+                  ),
+                ),
+                const SizedBox(width: UiSpacing.xs),
+                Flexible(
+                  child: Text(
+                    UiStrings.sharePrivacyNote,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

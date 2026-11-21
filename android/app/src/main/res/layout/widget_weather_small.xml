@@ -1,88 +1,139 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2×2：城市一行、温度为主、天气与高低温、更新时间。 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 2×2：图标 + 城市一行、温度为主、天气与高低温、更新时间。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:orientation="vertical"
-    android:padding="10dp">
+    android:background="@null">
+
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_preview_background"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
 
-        <ImageView
-            android:id="@+id/widget_icon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:alpha="0.92"
-            android:contentDescription="@null"
-            android:tint="#FFFFFFFF" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/widget_icon_badge">
+
+                <ImageView
+                    android:id="@+id/widget_icon"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/widget_ic_clear"
+                    android:tint="#FFFFFFFF" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_city"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="3"
+                android:textColor="#F2FFFFFF"
+                android:textSize="11sp"
+                android:text="晴岚天气" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="4"
+                android:textColor="#FFFFFFFF"
+                android:textSize="32sp"
+                android:text="23" />
+
+            <TextView
+                android:id="@+id/widget_temp_unit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="1dp"
+                android:layout_marginBottom="3dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#D9FFFFFF"
+                android:textSize="13sp"
+                android:text="°C" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/widget_city"
-            android:layout_width="0dp"
+            android:id="@+id/widget_condition"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="#E6FFFFFF"
-            android:textSize="11sp" />
+            android:textColor="#F2FFFFFF"
+            android:textSize="11sp"
+            android:text="打开应用查看天气" />
+
+        <TextView
+            android:id="@+id/widget_highlow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#CCFFFFFF"
+            android:textSize="10sp"
+            android:text="24° / 15°" />
+
+        <FrameLayout
+            android:id="@+id/widget_updated_rule"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="5dp"
+            android:background="#26FFFFFF" />
+
+        <TextView
+            android:id="@+id/widget_updated"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:letterSpacing="0.02"
+            android:maxLines="1"
+            android:textColor="#99FFFFFF"
+            android:textSize="8sp"
+            android:text="刚刚更新" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_temp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-light"
-        android:includeFontPadding="false"
-        android:letterSpacing="-0.04"
-        android:maxLines="1"
-        android:textColor="#FFFFFFFF"
-        android:textSize="26sp" />
-
-    <TextView
-        android:id="@+id/widget_condition"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#E6FFFFFF"
-        android:textSize="10sp" />
-
-    <TextView
-        android:id="@+id/widget_highlow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#B3FFFFFF"
-        android:textSize="9sp" />
-
-    <FrameLayout
-        android:id="@+id/widget_updated_rule"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="4dp"
-        android:background="#1FFFFFFF" />
-
-    <TextView
-        android:id="@+id/widget_updated"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:ellipsize="end"
-        android:letterSpacing="0.02"
-        android:maxLines="1"
-        android:textColor="#80FFFFFF"
-        android:textSize="8sp" />
-</LinearLayout>
+</FrameLayout>

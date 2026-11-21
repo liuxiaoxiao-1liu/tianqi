@@ -16,6 +16,8 @@ data class WeatherWidgetData(
     val highLow: String,
     val updated: String,
     val icon: String,
+    /** 实况是否白天：只用于选昼夜背景，不是位置信息。 */
+    val isDay: Boolean = true,
     /** 写入时刻（epoch millis），0 表示从未写入过 / 旧版本遗留数据。 */
     val updatedAtMillis: Long = 0L,
 )
@@ -28,6 +30,7 @@ object WeatherWidgetStore {
     private const val KEY_HIGH_LOW = "highLow"
     private const val KEY_UPDATED = "updated"
     private const val KEY_ICON = "icon"
+    private const val KEY_IS_DAY = "isDay"
     private const val KEY_UPDATED_AT_MILLIS = "updatedAtMillis"
 
     private const val DEFAULT_CITY = "晴岚天气"
@@ -38,6 +41,12 @@ object WeatherWidgetStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // 写入时刻只用于小组件判断「数据较旧」，不参与展示、不含任何位置信息。
         val updatedAtMillis = System.currentTimeMillis()
+        // Dart 侧用 "1"/"0" 传布尔：保持通道入参只有字符串，便于断言「不含坐标」。
+        val isDay = when (val value = args["isDay"]) {
+            is Boolean -> value
+            is String -> value != "0" && value != "false"
+            else -> true
+        }
         prefs.edit()
             .putString(KEY_CITY, clean(args["city"], DEFAULT_CITY, 32))
             .putString(KEY_TEMP, clean(args["temp"], DEFAULT_TEMP, 16))
@@ -45,6 +54,7 @@ object WeatherWidgetStore {
             .putString(KEY_HIGH_LOW, clean(args["highLow"], "", 32))
             .putString(KEY_UPDATED, clean(args["updated"], "", 32))
             .putString(KEY_ICON, clean(args["icon"], "unknown", 24))
+            .putBoolean(KEY_IS_DAY, isDay)
             .putLong(KEY_UPDATED_AT_MILLIS, updatedAtMillis)
             .apply()
     }
@@ -58,6 +68,7 @@ object WeatherWidgetStore {
             highLow = prefs.getString(KEY_HIGH_LOW, null) ?: "",
             updated = prefs.getString(KEY_UPDATED, null) ?: "",
             icon = prefs.getString(KEY_ICON, null) ?: "unknown",
+            isDay = prefs.getBoolean(KEY_IS_DAY, true),
             updatedAtMillis = prefs.getLong(KEY_UPDATED_AT_MILLIS, 0L),
         )
     }

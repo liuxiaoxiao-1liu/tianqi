@@ -11,6 +11,7 @@ const HomeWidgetData kData = HomeWidgetData(
   highLowLabel: '20°C / 10°C',
   updatedLabel: '14:20 更新',
   iconKey: 'overcast',
+  isDay: true,
 );
 
 void main() {
@@ -52,6 +53,7 @@ void main() {
       highLowLabel: '',
       updatedLabel: '',
       iconKey: 'overcast',
+      isDay: true,
     );
     final bool ok = await const PlatformHomeWidgetService().update(incomplete);
 

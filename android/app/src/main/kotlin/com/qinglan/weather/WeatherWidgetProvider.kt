@@ -87,12 +87,31 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             // updated 为空 → 整行仍然隐藏（此时 condition 是「打开应用查看天气」引导）。
             val updatedText = staleAwareUpdatedText(context, data)
 
+            // 温度拆成「数字 + 单位」两个字号，和 App 主屏的排版一致。
+            val (tempNumber, tempUnit) = splitTemp(data.temp)
             views.setTextViewText(R.id.widget_city, data.city)
-            views.setTextViewText(R.id.widget_temp, data.temp)
+            views.setTextViewText(R.id.widget_temp, tempNumber)
+            views.setTextViewText(R.id.widget_temp_unit, tempUnit)
             views.setTextViewText(R.id.widget_condition, data.condition)
             views.setTextViewText(R.id.widget_highlow, data.highLow)
             views.setTextViewText(R.id.widget_updated, updatedText)
-            views.setImageViewResource(R.id.widget_icon, iconFor(data.icon))
+            views.setImageViewResource(
+                R.id.widget_icon,
+                iconFor(data.icon, data.isDay),
+            )
+            views.setImageViewBitmap(
+                R.id.widget_bg,
+                WeatherWidgetArt.background(
+                    context,
+                    data.icon,
+                    data.isDay,
+                    wide = layoutRes == R.layout.widget_weather_wide,
+                ),
+            )
+            views.setViewVisibility(
+                R.id.widget_temp_unit,
+                if (tempUnit.isEmpty()) View.GONE else View.VISIBLE,
+            )
             views.setViewVisibility(
                 R.id.widget_highlow,
                 if (data.highLow.isEmpty()) View.GONE else View.VISIBLE,
@@ -145,8 +164,18 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             return context.getString(R.string.widget_updated_stale, data.updated)
         }
 
+        /** 「18°C」→（18, °C）；没有单位时第二项为空，温度单位单独隐藏。 */
+        private fun splitTemp(temp: String): Pair<String, String> {
+            val match = Regex("^(-?\\d+(?:\\.\\d+)?)(.*)$").find(temp)
+                ?: return temp to ""
+            return match.groupValues[1] to match.groupValues[2].trim()
+        }
+
         /** W-03 iconKey → 本地矢量图；未知类型退回云朵，不显示空白。 */
-        private fun iconFor(key: String): Int = when {
+        private fun iconFor(key: String, isDay: Boolean): Int = when {
+            (key == "clear" || key == "mostly_clear") && !isDay ->
+                R.drawable.widget_ic_clear_night
+
             key == "clear" || key == "mostly_clear" -> R.drawable.widget_ic_clear
             key.contains("thunder") -> R.drawable.widget_ic_thunder
             key.contains("snow") -> R.drawable.widget_ic_snow

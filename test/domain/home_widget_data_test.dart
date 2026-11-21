@@ -59,6 +59,7 @@ void main() {
       'highLow',
       'updated',
       'icon',
+      'isDay',
     });
     final String flattened = map.entries
         .map((MapEntry<String, String> e) => '${e.key}=${e.value}')
@@ -78,6 +79,7 @@ void main() {
       highLowLabel: '',
       updatedLabel: '',
       iconKey: 'overcast',
+      isDay: true,
     );
     const HomeWidgetData noTemp = HomeWidgetData(
       cityName: '杭州',
@@ -86,6 +88,7 @@ void main() {
       highLowLabel: '',
       updatedLabel: '',
       iconKey: 'overcast',
+      isDay: true,
     );
 
     expect(empty.isComplete, isFalse);

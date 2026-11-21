@@ -15,6 +15,7 @@ class HomeWidgetData {
     required this.highLowLabel,
     required this.updatedLabel,
     required this.iconKey,
+    required this.isDay,
   });
 
   /// 从主屏一次性渲染数据派生（纯函数，不读平台/时钟）。
@@ -28,6 +29,7 @@ class HomeWidgetData {
       highLowLabel: view.highLowLabel.trim(),
       updatedLabel: view.updatedLabel.trim(),
       iconKey: iconKey,
+      isDay: view.isDay,
     );
   }
 
@@ -40,6 +42,9 @@ class HomeWidgetData {
   /// W-03 图标键（clear / partly / rain / snow / fog / thunder…）。
   final String iconKey;
 
+  /// 实况是否白天：原生侧据此选择昼夜场景背景（不是位置信息）。
+  final bool isDay;
+
   /// 原生侧 MethodChannel 的入参。键名与 `WeatherWidgetStore.kt` 一一对应。
   Map<String, String> toChannelMap() => <String, String>{
     'city': cityName,
@@ -48,6 +53,7 @@ class HomeWidgetData {
     'highLow': highLowLabel,
     'updated': updatedLabel,
     'icon': iconKey,
+    'isDay': isDay ? '1' : '0',
   };
 
   /// 城市/温度/天气任一缺失时，原生侧保留上一次内容，不把空卡片写出去。
@@ -62,7 +68,8 @@ class HomeWidgetData {
       other.conditionLabel == conditionLabel &&
       other.highLowLabel == highLowLabel &&
       other.updatedLabel == updatedLabel &&
-      other.iconKey == iconKey;
+      other.iconKey == iconKey &&
+      other.isDay == isDay;
 
   @override
   int get hashCode => Object.hash(
@@ -72,5 +79,6 @@ class HomeWidgetData {
     highLowLabel,
     updatedLabel,
     iconKey,
+    isDay,
   );
 }

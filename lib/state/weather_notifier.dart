@@ -131,6 +131,15 @@ class WeatherNotifier extends Notifier<WeatherState> {
       if (target == null) return;
       if (next.isInitialized && _loadingId != target.id) {
         Future.microtask(() => loadCity(target));
+        return;
+      }
+      // 定位城市名回填（id 不变、displayName 从「当前位置」变成「福建·厦门」）：
+      // 只重算 ViewData，不重新请求；否则分享卡片/小组件会一直显示「当前位置」。
+      final current = state.location;
+      if (current != null &&
+          current.id == target.id &&
+          current.displayName != target.displayName) {
+        _recompose(loc: target);
       }
     });
 
@@ -404,13 +413,13 @@ class WeatherNotifier extends Notifier<WeatherState> {
     );
   }
 
-  /// 用最近一次输入重算 ViewData（设置变化时调用；clockNow 取当前时间，
+  /// 用最近一次输入重算 ViewData（设置变化/城市名回填时调用；clockNow 取当前时间，
   /// 让「x 分钟前」跟着走）。
-  void _recompose() {
+  void _recompose({Location? loc}) {
     final args = _lastArgs;
     if (args == null) return;
     state = _compose(
-      loc: args.loc,
+      loc: loc ?? args.loc,
       forecast: args.forecast,
       forecastStatus: args.forecastStatus,
       aqi: args.aqi,
