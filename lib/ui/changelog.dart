@@ -13,6 +13,18 @@ class ChangelogEntry {
 
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
   ChangelogEntry(
+    version: '1.2.1',
+    date: '2026-11-21',
+    items: <String>[
+      '设置页去掉「数据预算」滑块与成本降频提示：那是按估算费率降频，不是账单，对用户没意义',
+      '首页去掉重复的「LIVE」绿点和重复的湿度（指标网格里已有），并修正旧数据时仍显示绿点的问题',
+      '去掉生活指数卡片：「今日建议」已覆盖带伞、防晒、穿衣等提示',
+      '去掉空气质量卡里「实时 1 小时」那一行（与 24 小时主口径重复）',
+      '去掉关于页的空邮箱「反馈与建议」入口和内部「算法索引」文案',
+      '清理无调用的代码与依赖，安装包不再申请网络状态权限',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.2.0',
     date: '2026-11-20',
     items: <String>[

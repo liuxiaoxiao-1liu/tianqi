@@ -2,8 +2,6 @@
 //
 // 逐条对应实现，改动任一实现（缓存字段、保留时长、权限、第三方请求）必须同步改这里，
 // 并跑 `scripts/check_docs.sh`（断言关键声明与 docs/09-隐私政策.md 一致）。
-import 'strings.dart';
-
 /// 隐私政策的一节。
 class PrivacyClause {
   const PrivacyClause(this.title, this.body);
@@ -11,11 +9,6 @@ class PrivacyClause {
   final String title;
   final String body;
 }
-
-const String kPrivacyPolicyUpdatedAt = '2026-11-20';
-
-/// 联系方式：留空表示「以应用商店页公示的联系方式为准」。
-const String kPrivacyContactEmail = UiStrings.privacyContactEmail;
 
 const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
   PrivacyClause(

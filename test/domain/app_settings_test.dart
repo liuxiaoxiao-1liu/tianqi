@@ -53,10 +53,6 @@ void main() {
 
     test('任一字段不同就不相等', () {
       expect(const AppSettings(), isNot(const AppSettings(sceneBackground: false)));
-      expect(
-        const AppSettings(),
-        isNot(const AppSettings(showRealtimeAqi: true)),
-      );
       expect(const AppSettings(), isNot(const AppSettings(units: UnitSet.imperial)));
     });
   });

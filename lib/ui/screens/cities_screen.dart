@@ -61,6 +61,7 @@ class _CitiesScreenState extends ConsumerState<CitiesScreen> {
 
     return ScenePageScaffold(
       title: UiStrings.citiesTitle,
+      surface: ScenePageSurface.clear,
       actions: <Widget>[
         IconButton(
           tooltip: UiStrings.relocate,
@@ -301,10 +302,8 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
   Future<void> _renameGroup(BuildContext context, String name) async {
     final next = await showDialog<String>(
       context: context,
-      builder: (_) => _GroupNameDialog(
-        initial: name,
-        title: UiStrings.groupRenameTitle,
-      ),
+      builder: (_) =>
+          _GroupNameDialog(initial: name, title: UiStrings.groupRenameTitle),
     );
     final normalized = normalizeGroupName(next);
     if (normalized == null || normalized == name) return;
@@ -403,10 +402,7 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
     );
   }
 
-  Future<void> _createGroup(
-    BuildContext context,
-    LocationRecord record,
-  ) async {
+  Future<void> _createGroup(BuildContext context, LocationRecord record) async {
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _GroupNameDialog(initial: record.group),
@@ -524,9 +520,7 @@ class _GroupFilterBar extends StatelessWidget {
             onPressed: onManage,
             icon: const Icon(Icons.tune, size: 18),
             label: const Text(UiStrings.groupManage),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-            ),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
           ),
         ],
       ),
@@ -591,10 +585,7 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text(UiStrings.cancel),
       ),
-      FilledButton(
-        onPressed: _submit,
-        child: const Text(UiStrings.groupSave),
-      ),
+      FilledButton(onPressed: _submit, child: const Text(UiStrings.groupSave)),
     ],
   );
 }

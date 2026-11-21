@@ -7,7 +7,6 @@ import '../material.dart';
 import '../gestures/u09_thresholds.dart';
 import '../layout/u06_text_scale.dart';
 import '../layout/u10_responsive.dart';
-import '../layout/u11_header_fit.dart';
 import '../motion/u04_transition.dart';
 import '../navigation/app_route_observer.dart';
 import '../scene/art_book.dart';
@@ -35,7 +34,6 @@ import '../widgets/degraded_badge.dart';
 import '../widgets/error_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/hourly_strip.dart';
-import '../widgets/life_index_card.dart';
 import '../widgets/metrics_grid.dart';
 import '../widgets/minutely_bar.dart';
 import '../widgets/section_title.dart';
@@ -83,10 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
   }
 
   Future<void> _refresh() async {
-    // manual：预算耗尽后仍允许用户显式刷新一次（S-04 的 DEGRADE 档语义）。
-    await ref
-        .read(weatherNotifierProvider.notifier)
-        .refresh(force: true, manual: true);
+    await ref.read(weatherNotifierProvider.notifier).refresh(force: true);
   }
 
   Future<void> _retry() async {
@@ -208,6 +203,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
                   reduceMotion: reduceMotion || !_routeVisible,
                 ),
               ),
+            // 中下部轻压暗/提亮：给透明版面一个稳定的阅读底，但不盖住场景细节。
+            if (sceneInput != null)
+              Positioned(
+                top: MediaQuery.sizeOf(context).height * 0.52,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          (foreground.onLight ? Colors.white : Colors.black)
+                              .withValues(alpha: 0),
+                          (foreground.onLight ? Colors.white : Colors.black)
+                              .withValues(alpha: 0.18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // hero 区局部压暗/提亮：只盖顶部文字区，保证对比度（U-03）。
             // 强度来自 decideSceneInk：白字压黑 0.22、深墨提白 0.14，中间调再加遮罩。
             if (sceneInput != null)
@@ -224,9 +243,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: <Color>[
-                          (ink.darkInk ? Colors.white : Colors.black).withValues(
-                            alpha: ink.bandScrimOpacity,
-                          ),
+                          (ink.darkInk ? Colors.white : Colors.black)
+                              .withValues(alpha: ink.bandScrimOpacity),
                           Colors.transparent,
                         ],
                       ),
@@ -331,24 +349,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
       );
     }
 
-    // P1-2：预算降频提示（不弹窗，只在页头说一句）。
-    final cost = ref.watch(costProvider);
-    final costNotice = cost.notice;
-    if (costNotice != null) {
-      slivers.add(
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(pad, 0, pad, UiSpacing.sm),
-          sliver: SliverToBoxAdapter(
-            child: _NoticeBar(
-              foreground: foreground,
-              icon: Icons.savings_outlined,
-              text: costNotice,
-            ),
-          ),
-        ),
-      );
-    }
-
     // P2-7：拒绝定位后给出「去设置」路径，而不是只留一句提示。
     if (cityState.locationPermissionDenied) {
       slivers.add(
@@ -359,9 +359,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
               foreground: foreground,
               onOpenSettings: () async {
                 await ref.read(positionSourceProvider).openAppSettings();
-                ref
-                    .read(cityListProvider.notifier)
-                    .dismissLocationDenied();
+                ref.read(cityListProvider.notifier).dismissLocationDenied();
               },
               onDismiss: () =>
                   ref.read(cityListProvider.notifier).dismissLocationDenied(),
@@ -448,8 +446,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
           ],
         ),
         AdviceBar(advice: view.advice, foreground: foreground),
-        if (view.indices.isNotEmpty)
-          LifeIndexCard(items: view.indices, foreground: foreground),
       ];
 
       final cards = responsive.isTwoColumn
@@ -457,9 +453,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(child: _VStack(items: primary, gap: gap)),
+                  Expanded(
+                    child: _VStack(items: primary, gap: gap),
+                  ),
                   SizedBox(width: gap),
-                  Expanded(child: _VStack(items: secondary, gap: gap)),
+                  Expanded(
+                    child: _VStack(items: secondary, gap: gap),
+                  ),
                 ],
               ),
             ]
@@ -572,15 +572,10 @@ class _HomeHeader extends StatelessWidget {
         ? null
         : classifyError(state.error!).badgeText;
     // 日期只在天气卡里显示一次（current_weather.dart 的 dateHeader），
-    // 这里只放「更新时间 + 过期标记 + 湿度」，与写实场景版的头部一致。
-    String? humidity;
-    for (final metric in view?.metrics ?? const <MetricView>[]) {
-      if (metric.key == 'humidity') humidity = metric.value;
-    }
+    // 湿度等指标统一由「指标」网格承载，头部只放更新时间与过期标记。
     final metaItems = <String>[
       if (view != null) view!.updatedLabel,
       if (view != null && view!.isStale) UiStrings.staleData,
-      if (humidity != null) '湿度 $humidity',
     ];
 
     return Padding(
@@ -622,18 +617,12 @@ class _HomeHeader extends StatelessWidget {
                               style: theme.textTheme.titleLarge?.copyWith(
                                 color: foreground.primary,
                                 fontWeight: FontWeight.w600,
+                                shadows: foreground.textShadow,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          // U-11：长城市名时先隐藏 LIVE 胶囊，否则名字会被挤成「福建…」。
-                          if (shouldShowLivePill(cityName)) ...<Widget>[
-                            const SizedBox(width: UiSpacing.sm),
-                            ExcludeSemantics(
-                              child: _LivePill(foreground: foreground),
-                            ),
-                          ],
                           Icon(
                             Icons.chevron_right,
                             size: 18,
@@ -718,9 +707,9 @@ class _GlassHeaderButton extends StatelessWidget {
       width: kMinTouchTarget,
       height: kMinTouchTarget,
       decoration: BoxDecoration(
-        color: foreground.cardColor,
+        color: foreground.frostColor,
         shape: BoxShape.circle,
-        border: Border.all(color: foreground.borderColor),
+        border: Border.all(color: foreground.dividerColor),
       ),
       child: IconButton(
         tooltip: tooltip,
@@ -729,47 +718,6 @@ class _GlassHeaderButton extends StatelessWidget {
         iconSize: 20,
         color: foreground.primary,
         icon: Icon(icon),
-      ),
-    );
-  }
-}
-
-/// 实况数据角标：与写实场景版的“LIVE”一致，纯装饰，不参与读屏。
-class _LivePill extends StatelessWidget {
-  const _LivePill({required this.foreground});
-
-  final UiForeground foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: foreground.cardStrongColor,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: foreground.borderColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: Color(0xFF41C46A),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            'LIVE',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foreground.primary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -791,6 +739,7 @@ class _AddCityHintBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
+      variant: GlassVariant.frosted,
       foreground: foreground,
       padding: const EdgeInsets.symmetric(
         horizontal: UiSpacing.md,
@@ -827,45 +776,6 @@ class _AddCityHintBar extends StatelessWidget {
   }
 }
 
-
-/// 一行小提示（成本降频等），不喧宾夺主。
-class _NoticeBar extends StatelessWidget {
-  const _NoticeBar({
-    required this.foreground,
-    required this.icon,
-    required this.text,
-  });
-
-  final UiForeground foreground;
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      foreground: foreground,
-      padding: const EdgeInsets.symmetric(
-        horizontal: UiSpacing.md,
-        vertical: UiSpacing.sm,
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 18, color: foreground.primary),
-          const SizedBox(width: UiSpacing.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: foreground.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 定位被拒后的引导条（P2-7）。
 class _PermissionDeniedBar extends StatelessWidget {
   const _PermissionDeniedBar({
@@ -881,6 +791,7 @@ class _PermissionDeniedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
+      variant: GlassVariant.frosted,
       foreground: foreground,
       padding: const EdgeInsets.symmetric(
         horizontal: UiSpacing.md,
@@ -897,9 +808,8 @@ class _PermissionDeniedBar extends StatelessWidget {
           Expanded(
             child: Text(
               UiStrings.locationDeniedBody,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: foreground.primary),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: foreground.primary),
             ),
           ),
           TextButton(

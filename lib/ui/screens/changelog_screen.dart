@@ -3,8 +3,8 @@ import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../changelog.dart';
-import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../widgets/surface.dart';
 
 class ChangelogScreen extends StatelessWidget {
   const ChangelogScreen({super.key});
@@ -14,6 +14,7 @@ class ChangelogScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return ScenePageScaffold(
       title: UiStrings.changelogTitle,
+      surface: ScenePageSurface.paper,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           UiSpacing.lg,
@@ -22,9 +23,9 @@ class ChangelogScreen extends StatelessWidget {
           UiSpacing.xxl,
         ),
         children: <Widget>[
-          for (final entry in kChangelog)
-            PageCard(
-              margin: const EdgeInsets.only(bottom: UiSpacing.md),
+          for (final entry in kChangelog) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.only(bottom: UiSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -53,14 +54,15 @@ class ChangelogScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Padding(
-                            padding: EdgeInsets.only(top: 6),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
                             child: SizedBox(
                               width: 4,
                               height: 4,
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: Color(0xFF8A94A6),
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.6),
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -78,9 +80,12 @@ class ChangelogScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                  const SizedBox(height: UiSpacing.md),
+                  const Hairline(),
                 ],
               ),
             ),
+          ],
         ],
       ),
     );

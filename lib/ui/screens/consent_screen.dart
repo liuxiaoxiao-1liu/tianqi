@@ -23,122 +23,134 @@ class ConsentScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            Expanded(
-              child: ListView(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              theme.scaffoldBackgroundColor,
+              scheme.primary.withValues(alpha: 0.06),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    UiSpacing.xl,
+                    UiSpacing.xl,
+                    UiSpacing.xl,
+                    UiSpacing.lg,
+                  ),
+                  children: <Widget>[
+                    Center(
+                      child: Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(UiRadius.lg),
+                        ),
+                        child: Icon(
+                          Icons.cloud_outlined,
+                          size: 36,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.lg),
+                    Text(
+                      UiStrings.consentTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.sm),
+                    Text(
+                      UiStrings.consentIntro,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.6,
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.xl),
+                    Text(
+                      UiStrings.consentPointsTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.sm),
+                    ..._points(theme),
+                    const SizedBox(height: UiSpacing.md),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PrivacyScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                        label: const Text(UiStrings.consentMore),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
                 padding: const EdgeInsets.fromLTRB(
                   UiSpacing.xl,
-                  UiSpacing.xl,
+                  0,
                   UiSpacing.xl,
                   UiSpacing.lg,
                 ),
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(UiRadius.lg),
-                      ),
-                      child: Icon(
-                        Icons.cloud_outlined,
-                        size: 36,
-                        color: scheme.primary,
+                child: Column(
+                  children: <Widget>[
+                    SizedBox(
+                      width: double.infinity,
+                      height: kMinTouchTarget + 4,
+                      child: FilledButton(
+                        onPressed: () => ref
+                            .read(consentProvider.notifier)
+                            .decide(ConsentStatus.full),
+                        child: const Text(UiStrings.consentAgree),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: UiSpacing.lg),
-                  Text(
-                    UiStrings.consentTitle,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: UiSpacing.sm),
-                  Text(
-                    UiStrings.consentIntro,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.6,
-                    ),
-                  ),
-                  const SizedBox(height: UiSpacing.xl),
-                  Text(
-                    UiStrings.consentPointsTitle,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: UiSpacing.sm),
-                  ..._points(theme),
-                  const SizedBox(height: UiSpacing.md),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PrivacyScreen(),
-                        ),
+                    const SizedBox(height: UiSpacing.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      height: kMinTouchTarget,
+                      child: OutlinedButton(
+                        onPressed: () => ref
+                            .read(consentProvider.notifier)
+                            .decide(ConsentStatus.browseOnly),
+                        child: const Text(UiStrings.consentBrowseOnly),
                       ),
-                      icon: const Icon(Icons.privacy_tip_outlined, size: 18),
-                      label: const Text(UiStrings.consentMore),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: UiSpacing.sm),
+                    TextButton(
+                      onPressed: () => SystemNavigator.pop(),
+                      child: const Text(UiStrings.consentDecline),
+                    ),
+                    const SizedBox(height: UiSpacing.xs),
+                    Text(
+                      UiStrings.consentLegalNote,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                UiSpacing.xl,
-                0,
-                UiSpacing.xl,
-                UiSpacing.lg,
-              ),
-              child: Column(
-                children: <Widget>[
-                  SizedBox(
-                    width: double.infinity,
-                    height: kMinTouchTarget + 4,
-                    child: FilledButton(
-                      onPressed: () => ref
-                          .read(consentProvider.notifier)
-                          .decide(ConsentStatus.full),
-                      child: const Text(UiStrings.consentAgree),
-                    ),
-                  ),
-                  const SizedBox(height: UiSpacing.sm),
-                  SizedBox(
-                    width: double.infinity,
-                    height: kMinTouchTarget,
-                    child: OutlinedButton(
-                      onPressed: () => ref
-                          .read(consentProvider.notifier)
-                          .decide(ConsentStatus.browseOnly),
-                      child: const Text(UiStrings.consentBrowseOnly),
-                    ),
-                  ),
-                  const SizedBox(height: UiSpacing.sm),
-                  TextButton(
-                    onPressed: () => SystemNavigator.pop(),
-                    child: const Text(UiStrings.consentDecline),
-                  ),
-                  const SizedBox(height: UiSpacing.xs),
-                  Text(
-                    UiStrings.consentLegalNote,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

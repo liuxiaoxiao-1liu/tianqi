@@ -5,8 +5,8 @@ import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../privacy_policy.dart';
-import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../widgets/surface.dart';
 import '../../domain/models/legal_consent.dart';
 import '../../state/providers.dart';
 
@@ -44,8 +44,8 @@ class PrivacyScreen extends ConsumerWidget {
         ),
         const SizedBox(height: UiSpacing.md),
         for (final clause in kPrivacyPolicy) ...<Widget>[
-          PageCard(
-            margin: const EdgeInsets.only(bottom: UiSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.only(bottom: UiSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -60,6 +60,8 @@ class PrivacyScreen extends ConsumerWidget {
                   clause.body,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
                 ),
+                const SizedBox(height: UiSpacing.md),
+                const Hairline(),
               ],
             ),
           ),
@@ -95,6 +97,7 @@ class PrivacyScreen extends ConsumerWidget {
     // useScene: false —— 首启同意前打开本页时，不能读天气状态（否则会先发请求）。
     return ScenePageScaffold(
       title: UiStrings.privacyPolicyTitle,
+      surface: ScenePageSurface.paper,
       body: body,
       useScene: false,
     );

@@ -1,4 +1,4 @@
-// 关于页（F13 / P2-10）：版本、数据来源署名、隐私说明、开源许可、更新日志、反馈渠道。
+// 关于页（F13 / P2-10）：版本、数据来源署名、隐私说明、开源许可、更新日志。
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -9,8 +9,8 @@ import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../widgets/legal_sections.dart';
-import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../widgets/surface.dart';
 import '../diagnostics/export.dart';
 import 'changelog_screen.dart';
 
@@ -23,6 +23,7 @@ class AboutScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     return ScenePageScaffold(
       title: UiStrings.aboutTitle,
+      surface: ScenePageSurface.clear,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           UiSpacing.lg,
@@ -61,29 +62,27 @@ class AboutScreen extends ConsumerWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Text(
-                  UiStrings.algorithmVersion,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
               ],
             ),
           ),
           const SizedBox(height: UiSpacing.xl),
-          _AboutCard(
-            children: const <Widget>[
-              DataSourceSection(),
-              SizedBox(height: UiSpacing.md),
-              Divider(height: 1),
-              SizedBox(height: UiSpacing.md),
-              PrivacySection(),
-              SizedBox(height: UiSpacing.xs),
-              PrivacyEntryTile(),
-            ],
+          FrostedSection(
+            opacity: 0.55,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const <Widget>[
+                DataSourceSection(),
+                SizedBox(height: UiSpacing.md),
+                Divider(height: 1),
+                SizedBox(height: UiSpacing.md),
+                PrivacySection(),
+                SizedBox(height: UiSpacing.xs),
+                PrivacyEntryTile(),
+              ],
+            ),
           ),
           const SizedBox(height: UiSpacing.md),
-          _AboutCard(
+          _AboutSection(
             children: <Widget>[
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -102,7 +101,6 @@ class AboutScreen extends ConsumerWidget {
                 minTileHeight: kMinTouchTarget,
                 leading: const Icon(Icons.description_outlined),
                 title: const Text(UiStrings.licensesTitle),
-                subtitle: const Text(UiStrings.licensesSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showLicensePage(
                   context: context,
@@ -110,15 +108,6 @@ class AboutScreen extends ConsumerWidget {
                   applicationVersion: UiStrings.appVersion,
                   applicationLegalese: '数据来源：和风天气 QWeather',
                 ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                minTileHeight: kMinTouchTarget,
-                leading: const Icon(Icons.mail_outline),
-                title: const Text(UiStrings.feedbackTitle),
-                subtitle: const Text(UiStrings.feedbackSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _feedback(context),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -171,34 +160,20 @@ Future<void> _exportDiagnostics(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// 反馈：有内置邮箱就复制，没有就明确告知走商店留言（不假装有渠道）。
-void _feedback(BuildContext context) {
-  final email = UiStrings.feedbackEmail;
-  final messenger = ScaffoldMessenger.of(context);
-  if (email.isEmpty) {
-    messenger.showSnackBar(
-      const SnackBar(content: Text(UiStrings.feedbackNoEmail)),
-    );
-    return;
-  }
-  Clipboard.setData(ClipboardData(text: email));
-  messenger.showSnackBar(
-    SnackBar(content: Text('${UiStrings.feedbackCopied}：$email')),
-  );
-}
-
-class _AboutCard extends StatelessWidget {
-  const _AboutCard({required this.children});
+class _AboutSection extends StatelessWidget {
+  const _AboutSection({required this.children});
 
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return PageCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ...children,
+        const SizedBox(height: UiSpacing.sm),
+        const Hairline(),
+      ],
     );
   }
 }

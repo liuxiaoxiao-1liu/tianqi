@@ -2,7 +2,6 @@ import '../../core/result.dart';
 import '../../domain/models/air_quality.dart';
 import '../../domain/models/forecast_data.dart';
 import '../../domain/models/geo_point.dart';
-import '../../domain/models/life_index.dart';
 import '../../domain/models/minutely_point.dart';
 import '../../domain/models/weather_alert.dart';
 import '../../domain/provider/capability.dart';
@@ -34,19 +33,12 @@ class QWeatherProvider implements WeatherProvider {
     Capability.alert,
     Capability.aqiCn,
     Capability.geocode,
-    Capability.indices,
   });
 
   static const ProviderDescriptor _descriptor = ProviderDescriptor(
     id: 'qweather',
-    label: '和风天气',
     declared: _declared,
     verified: _declared,
-    costPerCallYuan: 0.0007,
-    attribution: '数据来源：和风天气 QWeather（QWeather Developers License）',
-    domesticOnly: false,
-    implemented: true,
-    priority: 0,
   );
 
   @override
@@ -54,15 +46,6 @@ class QWeatherProvider implements WeatherProvider {
 
   @override
   CapabilitySet get capabilities => _descriptor.capabilities;
-
-  @override
-  bool covers(GeoPoint p) => true;
-
-  @override
-  double get costPerCall => _descriptor.costPerCallYuan;
-
-  @override
-  String get attribution => _descriptor.attribution;
 
   @override
   Future<ForecastData> fetchForecast(GeoPoint p, {required String tz}) async {
@@ -110,15 +93,6 @@ class QWeatherProvider implements WeatherProvider {
   Future<List<AqiHourPoint>> fetchAqiTrend(GeoPoint p) async {
     final client = _requireApi();
     final result = await client.fetchAqiTrend(p);
-    final value = result.valueOrNull;
-    if (value == null) throw ProviderFailure(result.errorOrNull!);
-    return value;
-  }
-
-  @override
-  Future<List<LifeIndex>> fetchIndices(GeoPoint p) async {
-    final client = _requireApi();
-    final result = await client.fetchIndices(p);
     final value = result.valueOrNull;
     if (value == null) throw ProviderFailure(result.errorOrNull!);
     return value;

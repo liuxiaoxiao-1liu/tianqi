@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2×2：城市一行、温度为主、天气与高低温、更新时间。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -15,8 +16,8 @@
 
         <ImageView
             android:id="@+id/widget_icon"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
             android:alpha="0.92"
             android:contentDescription="@null"
             android:tint="#FFFFFFFF" />
@@ -25,9 +26,10 @@
             android:id="@+id/widget_city"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="#E6FFFFFF"
             android:textSize="11sp" />
@@ -39,19 +41,22 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="1dp"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-light"
+        android:includeFontPadding="false"
+        android:letterSpacing="-0.04"
         android:maxLines="1"
         android:textColor="#FFFFFFFF"
-        android:textSize="28sp"
-        android:textStyle="bold" />
+        android:textSize="26sp" />
 
     <TextView
         android:id="@+id/widget_condition"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="#E6FFFFFF"
-        android:textSize="11sp" />
+        android:textSize="10sp" />
 
     <TextView
         android:id="@+id/widget_highlow"
@@ -61,14 +66,23 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="#B3FFFFFF"
-        android:textSize="10sp" />
+        android:textSize="9sp" />
+
+    <FrameLayout
+        android:id="@+id/widget_updated_rule"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:background="#1FFFFFFF" />
 
     <TextView
         android:id="@+id/widget_updated"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
         android:ellipsize="end"
+        android:letterSpacing="0.02"
         android:maxLines="1"
         android:textColor="#80FFFFFF"
-        android:textSize="9sp" />
+        android:textSize="8sp" />
 </LinearLayout>

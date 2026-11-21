@@ -115,7 +115,6 @@ class AqiView {
     required this.isWindowShort,
     this.primaryLabel,
     this.items = const [],
-    this.realtime,
     this.trend,
   });
 
@@ -132,9 +131,6 @@ class AqiView {
 
   final String? primaryLabel;
   final List<AqiItemView> items;
-
-  /// 设置打开「并排显示实时 AQI 口径」且数据源给了 1 小时值时才非空（P1-3）。
-  final AqiRealtimeView? realtime;
 
   /// 未来 24 小时趋势（P2-5）；源缺失时为空，整段不渲染。
   final AqiTrendView? trend;
@@ -168,40 +164,6 @@ class AqiTrendView {
 
   /// 「09:00 轻度污染 118」
   final String worstLabel;
-}
-
-/// 实时（当小时）AQI 的次口径。
-class AqiRealtimeView {
-  const AqiRealtimeView({
-    required this.value,
-    required this.bandLabel,
-    required this.colorKey,
-    required this.windowLabel,
-  });
-
-  final String value;
-  final String bandLabel;
-  final String colorKey;
-  final String windowLabel;
-}
-
-/// 生活指数（P2-4）渲染数据。
-class LifeIndexView {
-  const LifeIndexView({
-    required this.name,
-    required this.category,
-    required this.text,
-    required this.isStrong,
-  });
-
-  final String name;
-  final String category;
-
-  /// 官方建议正文（可能为空）。
-  final String text;
-
-  /// 等级较高（≥4），UI 用强调色。
-  final bool isStrong;
 }
 
 /// 预警条渲染数据。
@@ -256,7 +218,6 @@ class ViewData {
     this.minutelyLabel,
     this.aqi,
     this.alerts = const [],
-    this.indices = const [],
     this.alertOverflow = 0,
     this.dateHeader = '',
     this.isStale = false,
@@ -294,8 +255,6 @@ class ViewData {
   final AqiView? aqi;
   final List<AlertView> alerts;
 
-  /// 生活指数（源缺失时为空 → 卡片整块不渲染）。
-  final List<LifeIndexView> indices;
   final int alertOverflow;
   final String dateHeader;
 

@@ -3,7 +3,10 @@
 // 首屏阻塞 HTTP 并发 ≤ 2；稳定态内存 ≤ 150MB（渐变）/ ≤ 170MB（写实场景）；
 // 背景重算 ≤ 1 次/小时（渐变层，静态不逐帧）；曲线重绘 ≤ 1 次/数据变化。
 //
-// 本文件只放「可被评审与测试引用」的常量，不承载逻辑。落实手段散落在页面里：
+// 本文件只放「可被评审与测试引用」的常量，不承载逻辑。
+// 其中纯评审规格（帧/内存预算）由 docs/06 §3 的实测记录对照，测试不逐条引用；
+// kScene*/kMaxForecastDays 等则被运行时真实消费。
+// 落实手段散落在页面里：
 // - 背景：GradientCache（U-02）+ RepaintBoundary 静态层；写实场景层按需 30fps 逐帧（见 kScene*）
 // - 列表：CustomScrollView + SliverList / ListView.builder，只建可视区；
 // - 曲线：RepaintBoundary + 数据不变不重建 Path；

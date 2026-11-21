@@ -32,12 +32,14 @@ class CurrentWeatherView extends StatelessWidget {
       height: 0.95,
       fontWeight: FontWeight.w200,
       letterSpacing: -2,
+      shadows: foreground.strongTextShadow,
     );
     final unitStyle = theme.textTheme.headlineSmall?.copyWith(
       color: foreground.primary.withValues(alpha: 0.82),
       fontSize: 34,
       fontWeight: FontWeight.w400,
       height: 1,
+      shadows: foreground.textShadow,
     );
 
     return Semantics(
@@ -54,6 +56,7 @@ class CurrentWeatherView extends StatelessWidget {
               view.dateHeader,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: foreground.secondary,
+                shadows: foreground.textShadow,
               ),
             ),
           const SizedBox(height: UiSpacing.xs),
@@ -98,18 +101,21 @@ class CurrentWeatherView extends StatelessWidget {
                 style: theme.textTheme.titleLarge?.copyWith(
                   color: foreground.primary,
                   fontWeight: FontWeight.w600,
+                  shadows: foreground.textShadow,
                 ),
               ),
               Text(
                 view.feelsLabel,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: foreground.secondary,
+                  shadows: foreground.textShadow,
                 ),
               ),
               Text(
                 view.highLowLabel,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: foreground.secondary,
+                  shadows: foreground.textShadow,
                 ),
               ),
             ],

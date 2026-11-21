@@ -3,7 +3,6 @@ import 'package:tianqi/core/result.dart';
 import 'package:tianqi/domain/models/air_quality.dart';
 import 'package:tianqi/domain/models/forecast_data.dart';
 import 'package:tianqi/domain/models/geo_point.dart';
-import 'package:tianqi/domain/models/life_index.dart';
 import 'package:tianqi/domain/models/minutely_point.dart';
 import 'package:tianqi/domain/models/weather_alert.dart';
 import 'package:tianqi/domain/provider/capability.dart';
@@ -15,13 +14,11 @@ class FakeWeatherProvider implements WeatherProvider {
     this.aqi,
     this.minutely = const [],
     this.alerts = const [],
-    this.indices = const [],
     this.aqiTrend = const [],
     this.forecastError,
     this.aqiError,
     this.minutelyError,
     this.alertsError,
-    this.indicesError,
     this.aqiTrendError,
     this.delay,
   });
@@ -30,7 +27,6 @@ class FakeWeatherProvider implements WeatherProvider {
   AirQuality? aqi;
   List<MinutelyPoint> minutely;
   List<WeatherAlert> alerts;
-  List<LifeIndex> indices;
   List<AqiHourPoint> aqiTrend;
 
   /// 非 null 时抛出 ProviderFailure（模拟 T-03 反例 / 网络失败）。
@@ -38,7 +34,6 @@ class FakeWeatherProvider implements WeatherProvider {
   AppError? aqiError;
   AppError? minutelyError;
   AppError? alertsError;
-  AppError? indicesError;
   AppError? aqiTrendError;
 
   /// 用于 single-flight 并发测试：非 null 时先 await 它。
@@ -48,7 +43,6 @@ class FakeWeatherProvider implements WeatherProvider {
   int aqiCalls = 0;
   int minutelyCalls = 0;
   int alertCalls = 0;
-  int indicesCalls = 0;
   int aqiTrendCalls = 0;
 
   static const CapabilitySet _caps = CapabilitySet({
@@ -59,18 +53,12 @@ class FakeWeatherProvider implements WeatherProvider {
     Capability.alert,
     Capability.aqiCn,
     Capability.geocode,
-    Capability.indices,
   });
 
   static const ProviderDescriptor _descriptor = ProviderDescriptor(
     id: 'fake',
-    label: 'Fake',
     declared: _caps,
     verified: _caps,
-    costPerCallYuan: 0,
-    attribution: 'test',
-    implemented: true,
-    priority: 0,
   );
 
   @override
@@ -78,15 +66,6 @@ class FakeWeatherProvider implements WeatherProvider {
 
   @override
   CapabilitySet get capabilities => _caps;
-
-  @override
-  bool covers(GeoPoint p) => true;
-
-  @override
-  double get costPerCall => 0;
-
-  @override
-  String get attribution => 'test';
 
   @override
   Future<ForecastData> fetchForecast(GeoPoint p, {required String tz}) async {
@@ -118,14 +97,6 @@ class FakeWeatherProvider implements WeatherProvider {
     if (delay != null) await delay;
     if (aqiTrendError != null) throw ProviderFailure(aqiTrendError!);
     return aqiTrend;
-  }
-
-  @override
-  Future<List<LifeIndex>> fetchIndices(GeoPoint p) async {
-    indicesCalls++;
-    if (delay != null) await delay;
-    if (indicesError != null) throw ProviderFailure(indicesError!);
-    return indices;
   }
 
   @override

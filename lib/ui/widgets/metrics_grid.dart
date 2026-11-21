@@ -48,8 +48,9 @@ class _MetricsGridState extends State<MetricsGrid> {
     final showSecondary = !widget.policy.hideSecondaryMetrics || _expanded;
     final visible = <MetricView>[...primary, if (showSecondary) ...secondary];
 
-    // 指标合并为一张玻璃面板：减少半透明层数，也让画面露出来。
+    // 指标直接排在场景上：只靠文字阴影与留白分层，不再加面板。
     return GlassCard(
+      variant: GlassVariant.plain,
       foreground: widget.foreground,
       padding: const EdgeInsets.all(UiSpacing.md),
       child: LayoutBuilder(

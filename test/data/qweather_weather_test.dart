@@ -393,7 +393,7 @@ void main() {
       expect(provider.capabilities.has(Capability.alert), isTrue);
       expect(provider.capabilities.has(Capability.aqiCn), isTrue);
       expect(provider.capabilities.has(Capability.minutely), isTrue);
-      expect(provider.descriptor.implemented, isTrue);
+      expect(provider.descriptor.verified.has(Capability.aqiCn), isTrue);
     });
   });
 

@@ -137,33 +137,6 @@ void main() {
     });
   });
 
-  test('成本降频：倍数 1/2/4 与间隔联动，且有上限钳制', () {
-    fakeAsync((FakeAsync async) {
-      final recorder = _Recorder();
-      final scheduler = RefreshScheduler(
-        refresh: recorder.call,
-        intervalMinutes: 60,
-      );
-      scheduler.start();
-      addTearDown(scheduler.dispose);
-
-      expect(scheduler.intervalMinutes, 60);
-      scheduler.setCostFactor(2);
-      expect(scheduler.intervalMinutes, 120);
-      scheduler.setCostFactor(4);
-      expect(scheduler.intervalMinutes, 240);
-
-      // 非法倍数回落到 1，不能把间隔调成 0/负数。
-      scheduler.setCostFactor(0);
-      expect(scheduler.intervalMinutes, 60);
-
-      async.elapse(const Duration(minutes: 60));
-      expect(recorder.calls, 1);
-
-      scheduler.dispose();
-    });
-  });
-
   test('dispose 后不再触发', () {
     fakeAsync((FakeAsync async) {
       final recorder = _Recorder();

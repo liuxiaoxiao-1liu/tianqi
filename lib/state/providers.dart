@@ -24,7 +24,6 @@ import 'consent_notifier.dart';
 import 'nearby_notifier.dart';
 import 'notification_notifier.dart';
 import 'search_history_notifier.dart';
-import 'cost_notifier.dart';
 import 'infra.dart';
 import 'search_notifier.dart';
 import 'settings_notifier.dart';
@@ -120,11 +119,6 @@ final cityStoreProvider = Provider<CityStore>(
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
   SettingsNotifier.new,
-);
-
-/// 成本守门结论（P1-2 / P4-7）：由月预算与本月已用请求数推导。
-final costProvider = NotifierProvider<CostNotifier, CostState>(
-  CostNotifier.new,
 );
 
 /// 隐私同意状态（P0-4）：未决定时主屏不构建。

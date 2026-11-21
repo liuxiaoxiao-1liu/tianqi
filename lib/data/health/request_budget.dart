@@ -5,10 +5,11 @@ import '../../core/clock.dart';
 /// 设计文档 §5.1 / 契约 §9：
 /// - 日请求数/设备 ≤ 100（**这是下限保护，不是固定值**，见 [configureForInterval]）；
 /// - 手动刷新 ≤ 10 次/分钟；
-/// - S-04：5 分钟内同 key 请求 > 3 次 → 本地节流。
+/// - 5 分钟内同 key 请求 > 3 次 → 本地节流。
 ///
-/// P1-1 修正：固定 100 次/天与「每轮 4 个分区 × 15 分钟档」直接冲突——
-/// 96 轮 × 4 分区 = 384 次，6.25 小时就会把日额度烧完，之后整个下午静默停刷。
+/// P1-1 修正：固定 100 次/天与「每轮若干分区 × 15 分钟档」直接冲突——
+/// 96 轮 × 6 分区 = 576 次，4 小时就会把日额度烧完，之后整个下午静默停刷
+/// （生活指数移除后每轮 5 分区，15 分钟档日上限 520）。
 /// 现在日上限由「刷新间隔 × 分区数 + 手动余量」推导，15 分钟档连续挂 24h 不再触发
 /// `local_throttle`；经济下界仍是 100 次/天（防止把间隔调得极短时失控）。
 class RequestBudget {
@@ -16,13 +17,13 @@ class RequestBudget {
     required this.clock,
     this.maxPerMinute = 10,
     this.maxPerDay = 100,
-    this.sectionsPerCycle = 6,
+    this.sectionsPerCycle = 5,
   });
 
   final Clock clock;
   final int maxPerMinute;
 
-  /// 每轮刷新实际发出的分区请求数（forecast / aqi / minutely / alerts / indices / aqiTrend）。
+  /// 每轮刷新实际发出的分区请求数（forecast / aqi / minutely / alerts / aqiTrend）。
   final int sectionsPerCycle;
 
   /// 手动刷新、切城市、启动突发的余量（次/天）。
@@ -88,7 +89,7 @@ class RequestBudget {
 
   int get todayCount => _dayCount;
 
-  /// 本月累计请求数（S-04 成本估算的唯一输入）。
+  /// 本月累计请求数（只用于诊断包，不再参与成本估算）。
   int get monthCount => _monthCount;
 
   void _rollDay(int now) {

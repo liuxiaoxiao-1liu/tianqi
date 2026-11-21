@@ -21,10 +21,7 @@ String _report({
   budgetMaxPerDay: 520,
   budgetMonth: 40,
   refreshIntervalMinutes: 15,
-  monthlyBudgetYuan: 200,
-  costFactor: 1,
   consentStatus: '已同意（含定位）',
-  aqiMode: '24h 国标',
   sceneBackground: true,
   forecastDays: 7,
   lastErrorKind: lastErrorKind,
@@ -43,7 +40,6 @@ void main() {
     expect(text, contains('缓存条目：5 / 20'));
     expect(text, contains('今日请求：12 / 520'));
     expect(text, contains('本月请求：40'));
-    expect(text, contains('成本降频倍数：×1.0'));
     expect(text, contains('offline：timeout'));
     expect(text, contains('本报告不含坐标'));
   });

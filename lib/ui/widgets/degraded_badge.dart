@@ -36,7 +36,7 @@ class DegradedBadge extends StatelessWidget {
       text: text,
       foreground: foreground,
       icon: Icons.warning,
-      background: foreground.cardStrongColor,
+      background: foreground.frostColor,
     );
 
     return Semantics(
@@ -86,9 +86,9 @@ class RetryBanner extends StatelessWidget {
             vertical: UiSpacing.sm,
           ),
           decoration: BoxDecoration(
-            color: foreground.cardStrongColor,
+            color: foreground.frostColor,
             borderRadius: BorderRadius.circular(UiRadius.md),
-            border: Border.all(color: foreground.borderColor),
+            border: Border.all(color: foreground.dividerColor),
           ),
           child: Row(
             children: <Widget>[
@@ -99,6 +99,7 @@ class RetryBanner extends StatelessWidget {
                   text,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: foreground.primary,
+                    shadows: foreground.textShadow,
                   ),
                 ),
               ),
@@ -107,6 +108,7 @@ class RetryBanner extends StatelessWidget {
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: foreground.primary,
                   fontWeight: FontWeight.w600,
+                  shadows: foreground.textShadow,
                 ),
               ),
             ],

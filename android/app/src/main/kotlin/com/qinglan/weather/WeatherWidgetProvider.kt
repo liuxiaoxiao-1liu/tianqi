@@ -101,6 +101,11 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
                 R.id.widget_updated,
                 if (updatedText.isEmpty()) View.GONE else View.VISIBLE,
             )
+            // 更新时间整行隐藏时，上方的细线也一起藏掉，避免留一条无意义的横线。
+            views.setViewVisibility(
+                R.id.widget_updated_rule,
+                if (updatedText.isEmpty()) View.GONE else View.VISIBLE,
+            )
             views.setContentDescription(
                 R.id.widget_root,
                 listOf(data.city, data.temp, data.condition, data.highLow, updatedText)

@@ -26,7 +26,7 @@ class SkeletonBlock extends StatelessWidget {
       height: height,
       width: width,
       decoration: BoxDecoration(
-        color: fg.cardStrongColor,
+        color: fg.frostColor,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -67,6 +67,7 @@ class HomeSkeleton extends StatelessWidget {
         ),
         const SizedBox(height: UiSpacing.xl),
         GlassCard(
+          variant: GlassVariant.frosted,
           foreground: foreground,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,6 +84,7 @@ class HomeSkeleton extends StatelessWidget {
         ),
         const SizedBox(height: UiSpacing.md),
         GlassCard(
+          variant: GlassVariant.frosted,
           foreground: foreground,
           child: Column(
             children: <Widget>[
@@ -96,6 +98,7 @@ class HomeSkeleton extends StatelessWidget {
         ),
         const SizedBox(height: UiSpacing.md),
         GlassCard(
+          variant: GlassVariant.frosted,
           foreground: foreground,
           child: Wrap(
             spacing: UiSpacing.sm,

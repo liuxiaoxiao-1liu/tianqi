@@ -1,6 +1,5 @@
 import 'air_quality.dart';
 import 'forecast_data.dart';
-import 'life_index.dart';
 import 'location.dart';
 import 'minutely_point.dart';
 import 'weather_alert.dart';
@@ -37,7 +36,6 @@ class Snapshot {
     this.minutely,
     this.aqi,
     this.alerts,
-    this.indices,
     this.aqiTrend,
   });
 
@@ -48,9 +46,6 @@ class Snapshot {
   final Section<List<MinutelyPoint>>? minutely;
   final Section<AirQuality>? aqi;
   final Section<List<WeatherAlert>>? alerts;
-
-  /// 生活指数（P2-4）：和风 indices 接口，缺失不影响主屏。
-  final Section<List<LifeIndex>>? indices;
 
   /// 空气质量逐小时预报（P2-5）：缺失时整块趋势不渲染。
   final Section<List<AqiHourPoint>>? aqiTrend;
@@ -63,7 +58,6 @@ class Snapshot {
     Section<List<MinutelyPoint>>? minutely,
     Section<AirQuality>? aqi,
     Section<List<WeatherAlert>>? alerts,
-    Section<List<LifeIndex>>? indices,
     Section<List<AqiHourPoint>>? aqiTrend,
   }) => Snapshot(
     schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -73,7 +67,6 @@ class Snapshot {
     minutely: minutely ?? this.minutely,
     aqi: aqi ?? this.aqi,
     alerts: alerts ?? this.alerts,
-    indices: indices ?? this.indices,
     aqiTrend: aqiTrend ?? this.aqiTrend,
   );
 
@@ -99,11 +92,6 @@ class Snapshot {
         'fetchedAt': alerts!.fetchedAt,
         'data': alerts!.data.map((a) => a.toJson()).toList(),
       },
-    if (indices != null)
-      'indices': {
-        'fetchedAt': indices!.fetchedAt,
-        'data': indices!.data.map((i) => i.toJson()).toList(),
-      },
     if (aqiTrend != null)
       'aqiTrend': {
         'fetchedAt': aqiTrend!.fetchedAt,
@@ -116,7 +104,6 @@ class Snapshot {
     final minutelyJson = json['minutely'] as Map<String, dynamic>?;
     final aqiJson = json['aqi'] as Map<String, dynamic>?;
     final alertsJson = json['alerts'] as Map<String, dynamic>?;
-    final indicesJson = json['indices'] as Map<String, dynamic>?;
     final aqiTrendJson = json['aqiTrend'] as Map<String, dynamic>?;
 
     return Snapshot(
@@ -154,15 +141,6 @@ class Snapshot {
                   .map((e) => WeatherAlert.fromJson(e as Map<String, dynamic>))
                   .toList(),
               fetchedAt: (alertsJson['fetchedAt'] as num).toInt(),
-            ),
-      indices: indicesJson == null
-          ? null
-          : Section<List<LifeIndex>>(
-              data: (indicesJson['data'] as List<dynamic>)
-                  .map((e) => LifeIndex.fromJson(e as Map<String, dynamic>))
-                  .whereType<LifeIndex>()
-                  .toList(),
-              fetchedAt: (indicesJson['fetchedAt'] as num).toInt(),
             ),
       aqiTrend: aqiTrendJson == null
           ? null

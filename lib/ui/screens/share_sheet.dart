@@ -19,11 +19,23 @@ Future<void> showShareSheet(BuildContext context, ViewData view) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(UiRadius.xl)),
-    ),
-    builder: (BuildContext sheetContext) => _ShareSheet(view: view),
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    builder: (BuildContext sheetContext) {
+      final theme = Theme.of(sheetContext);
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(UiRadius.xl),
+        ),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: ColoredBox(
+            color: theme.scaffoldBackgroundColor.withValues(alpha: 0.86),
+            child: _ShareSheet(view: view),
+          ),
+        ),
+      );
+    },
   );
 }
 

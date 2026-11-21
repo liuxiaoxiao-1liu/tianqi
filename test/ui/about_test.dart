@@ -80,7 +80,6 @@ void main() {
     expect(find.textContaining(UiStrings.appVersion), findsOneWidget);
     expect(find.text(UiStrings.changelogTitle), findsOneWidget);
     expect(find.text(UiStrings.licensesTitle), findsOneWidget);
-    expect(find.text(UiStrings.feedbackTitle), findsOneWidget);
     expect(find.text(UiStrings.diagnosticsExport), findsOneWidget);
   });
 
@@ -96,15 +95,5 @@ void main() {
     for (final entry in kChangelog) {
       expect(entry.items, isNotEmpty, reason: '${entry.version} 没有任何条目');
     }
-  });
-
-  testWidgets('反馈：没内置邮箱时明确告知走商店留言，而不是静默无反应', (tester) async {
-    await pumpAbout(tester);
-    expect(UiStrings.feedbackEmail, isEmpty, reason: '当前构建确实没有内置邮箱');
-
-    await tester.tap(find.text(UiStrings.feedbackTitle));
-    await tester.pumpAndSettle();
-
-    expect(find.text(UiStrings.feedbackNoEmail), findsOneWidget);
   });
 }

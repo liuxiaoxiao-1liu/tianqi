@@ -10,7 +10,6 @@ import '../../domain/format/t06_format.dart';
 import '../../domain/models/snapshot.dart';
 import '../../state/city_notifier.dart';
 import '../../state/providers.dart';
-import 'page_card.dart';
 
 /// 城市列表卡片。
 ///
@@ -89,12 +88,20 @@ class _CityCardState extends ConsumerState<CityCard> {
       subtitle,
     ].join('，');
 
-    return PageCard(
-      padding: EdgeInsets.zero,
-      color: widget.isSelected ? scheme.primary.withValues(alpha: 0.10) : null,
-      borderColor: widget.isSelected
-          ? scheme.primary.withValues(alpha: 0.65)
-          : null,
+    return Container(
+      decoration: BoxDecoration(
+        color: widget.isSelected
+            ? scheme.primary.withValues(alpha: 0.08)
+            : Colors.transparent,
+        border: Border(
+          left: widget.isSelected
+              ? BorderSide(color: scheme.primary, width: 2)
+              : BorderSide.none,
+          bottom: BorderSide(
+            color: pageCardBorderOf(context).withValues(alpha: 0.7),
+          ),
+        ),
+      ),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -102,8 +109,7 @@ class _CityCardState extends ConsumerState<CityCard> {
               button: widget.onTap != null,
               label: semanticsLabel,
               excludeSemantics: true,
-              customSemanticsActions:
-                  widget.onLongPress == null
+              customSemanticsActions: widget.onLongPress == null
                   ? null
                   : <CustomSemanticsAction, VoidCallback>{
                       const CustomSemanticsAction(label: UiStrings.moveToGroup):

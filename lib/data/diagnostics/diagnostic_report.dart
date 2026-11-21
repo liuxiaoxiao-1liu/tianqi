@@ -17,10 +17,7 @@ String buildDiagnosticReport({
   required int budgetMaxPerDay,
   required int budgetMonth,
   required int refreshIntervalMinutes,
-  required double monthlyBudgetYuan,
-  required double costFactor,
   required String consentStatus,
-  required String aqiMode,
   required bool sceneBackground,
   required int forecastDays,
   required String? lastErrorKind,
@@ -33,7 +30,6 @@ String buildDiagnosticReport({
     ..writeln()
     ..writeln('[应用]')
     ..writeln('版本：$appVersion（$builtAt）')
-    ..writeln('算法索引：v1.0')
     ..writeln()
     ..writeln('[设备]')
     ..writeln('平台：$platform')
@@ -43,14 +39,11 @@ String buildDiagnosticReport({
     ..writeln('城市数量：$cityCount')
     ..writeln('缓存条目：$cacheEntryCount / $cacheCapacity')
     ..writeln('隐私同意：$consentStatus')
-    ..writeln('AQI 口径：$aqiMode')
     ..writeln('写实背景：${sceneBackground ? '开' : '关'}')
     ..writeln('未来天数：$forecastDays')
     ..writeln()
     ..writeln('[刷新与预算]')
     ..writeln('自动刷新间隔：${refreshIntervalMinutes}min')
-    ..writeln('月度预算：¥${monthlyBudgetYuan.toStringAsFixed(0)}')
-    ..writeln('成本降频倍数：×${costFactor.toStringAsFixed(1)}')
     ..writeln('今日请求：$budgetToday / $budgetMaxPerDay')
     ..writeln('本月请求：$budgetMonth')
     ..writeln()

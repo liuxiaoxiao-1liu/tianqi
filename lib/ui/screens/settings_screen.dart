@@ -1,4 +1,4 @@
-// 设置页（§4.4）：单位、刷新间隔、月度预算、减少动效、实时 AQI、逐源署名与隐私。
+// 设置页（§4.4）：单位、刷新间隔、减少动效与写实背景、每日通知、桌面小组件、逐源署名与隐私。
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../material.dart';
@@ -9,8 +9,8 @@ import '../../state/notification_notifier.dart';
 import '../../state/providers.dart';
 import 'about_screen.dart';
 import '../widgets/legal_sections.dart';
-import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../widgets/surface.dart';
 
 /// state 层的通知错误原因 → 用户可见文案（ui 层负责映射，避免 state 依赖 ui）。
 String _notificationErrorText(NotificationError? error) => switch (error) {
@@ -51,6 +51,7 @@ class SettingsScreen extends ConsumerWidget {
 
     return ScenePageScaffold(
       title: UiStrings.settingsTitle,
+      surface: ScenePageSurface.veil,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           UiSpacing.lg,
@@ -59,7 +60,7 @@ class SettingsScreen extends ConsumerWidget {
           UiSpacing.xxl,
         ),
         children: <Widget>[
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.unitsSection,
             children: <Widget>[
               _ChoiceChips<TempUnit>(
@@ -86,7 +87,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.refreshSection,
             children: <Widget>[
               _ChoiceChips<int>(
@@ -99,38 +100,14 @@ class SettingsScreen extends ConsumerWidget {
                 selected: settings.refreshIntervalMinutes,
                 onSelected: notifier.setRefreshIntervalMinutes,
               ),
-              const SizedBox(height: UiSpacing.sm),
-              Text(
-                UiStrings.refreshIntervalHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
             ],
           ),
-          _SettingsCard(
-            title: UiStrings.budgetSection,
-            children: <Widget>[
-              _BudgetSlider(
-                value: settings.monthlyBudgetYuan,
-                onChanged: notifier.setMonthlyBudget,
-              ),
-              const SizedBox(height: UiSpacing.xs),
-              Text(
-                UiStrings.monthlyBudgetHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.motionSection,
             children: <Widget>[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(UiStrings.reduceMotion),
-                subtitle: const Text(UiStrings.reduceMotionHint),
                 value: settings.reduceMotion,
                 activeThumbColor: theme.colorScheme.primary,
                 onChanged: notifier.setReduceMotion,
@@ -143,17 +120,9 @@ class SettingsScreen extends ConsumerWidget {
                 activeThumbColor: theme.colorScheme.primary,
                 onChanged: notifier.setSceneBackground,
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(UiStrings.realtimeAqi),
-                subtitle: const Text(UiStrings.realtimeAqiHint),
-                value: settings.showRealtimeAqi,
-                activeThumbColor: theme.colorScheme.primary,
-                onChanged: notifier.setShowRealtimeAqi,
-              ),
             ],
           ),
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.notificationSection,
             children: <Widget>[
               SwitchListTile(
@@ -184,7 +153,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.widgetSection,
             children: <Widget>[
               Text(
@@ -212,7 +181,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          _SettingsCard(
+          _SettingsSection(
             title: UiStrings.dataSourceSection,
             children: <Widget>[
               const DataSourceSection(showTitle: false),
@@ -232,9 +201,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// 设置页的分区卡片。
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.title, required this.children});
+/// 设置页的分区：标题 + 细线，不再每项一张卡。
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({required this.title, required this.children});
 
   final String title;
   final List<Widget> children;
@@ -242,8 +211,8 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return PageCard(
-      margin: const EdgeInsets.only(bottom: UiSpacing.md),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: UiSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -255,6 +224,8 @@ class _SettingsCard extends StatelessWidget {
           ),
           const SizedBox(height: UiSpacing.md),
           ...children,
+          const SizedBox(height: UiSpacing.md),
+          const Hairline(),
         ],
       ),
     );
@@ -306,7 +277,7 @@ class _ChoiceChips<T> extends StatelessWidget {
                       alpha: 0.14,
                     ),
                     backgroundColor: pageFieldColorOf(context)
-                        .withValues(alpha: 0.55),
+                        .withValues(alpha: 0.35),
                     side: BorderSide(
                       color: isSelected
                           ? theme.colorScheme.primary.withValues(alpha: 0.55)
@@ -336,71 +307,6 @@ class _ChoiceChips<T> extends StatelessWidget {
   }
 }
 
-/// 月度预算滑块：拖动时只改本地草稿，松手才写设置（避免频繁 fsync）。
-class _BudgetSlider extends StatefulWidget {
-  const _BudgetSlider({required this.value, required this.onChanged});
-
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  State<_BudgetSlider> createState() => _BudgetSliderState();
-}
-
-class _BudgetSliderState extends State<_BudgetSlider> {
-  late double _draft;
-
-  @override
-  void initState() {
-    super.initState();
-    _draft = widget.value.clamp(0, 500).toDouble();
-  }
-
-  @override
-  void didUpdateWidget(covariant _BudgetSlider oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      _draft = widget.value.clamp(0, 500).toDouble();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                UiStrings.monthlyBudget,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            Text(
-              '¥${_draft.toStringAsFixed(0)}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        Slider(
-          value: _draft,
-          min: 0,
-          max: 500,
-          divisions: 50,
-          label: '¥${_draft.toStringAsFixed(0)}',
-          onChanged: (double value) => setState(() => _draft = value),
-          onChangeEnd: widget.onChanged,
-        ),
-      ],
-    );
-  }
-}
-
 /// 「关于」入口。
 class AboutEntryTile extends StatelessWidget {
   const AboutEntryTile({super.key});
@@ -413,7 +319,7 @@ class AboutEntryTile extends StatelessWidget {
       leading: const Icon(Icons.info_outline),
       title: const Text(UiStrings.aboutEntry),
       subtitle: const Text(
-        '${UiStrings.version} ${UiStrings.appVersion} · ${UiStrings.algorithmVersion}',
+        '${UiStrings.version} ${UiStrings.appVersion}',
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context)

@@ -59,7 +59,6 @@ import 'package:tianqi/domain/models/forecast_data.dart';
 import 'package:tianqi/domain/models/geo_point.dart';
 import 'package:tianqi/domain/models/hour_point.dart';
 import 'package:tianqi/domain/models/legal_consent.dart';
-import 'package:tianqi/domain/models/life_index.dart';
 import 'package:tianqi/domain/models/minutely_point.dart';
 import 'package:tianqi/domain/models/weather_alert.dart';
 import 'package:tianqi/domain/provider/capability.dart';
@@ -140,18 +139,12 @@ class _FakeWeatherProvider implements WeatherProvider {
     Capability.alert,
     Capability.aqiCn,
     Capability.geocode,
-    Capability.indices,
   });
 
   static const ProviderDescriptor _descriptor = ProviderDescriptor(
     id: 'fake-e2e',
-    label: 'Fake E2E',
     declared: _capabilities,
     verified: _capabilities,
-    costPerCallYuan: 0,
-    attribution: '端到端测试内存假数据源',
-    implemented: true,
-    priority: 0,
   );
 
   @override
@@ -159,15 +152,6 @@ class _FakeWeatherProvider implements WeatherProvider {
 
   @override
   CapabilitySet get capabilities => _capabilities;
-
-  @override
-  bool covers(GeoPoint p) => true;
-
-  @override
-  double get costPerCall => 0;
-
-  @override
-  String get attribution => '端到端测试内存假数据源';
 
   @override
   Future<ForecastData> fetchForecast(GeoPoint p, {required String tz}) async {
@@ -185,9 +169,6 @@ class _FakeWeatherProvider implements WeatherProvider {
   @override
   Future<List<WeatherAlert>> fetchAlerts(GeoPoint p) async =>
       const <WeatherAlert>[];
-
-  @override
-  Future<List<LifeIndex>> fetchIndices(GeoPoint p) async => const <LifeIndex>[];
 
   @override
   Future<List<AqiHourPoint>> fetchAqiTrend(GeoPoint p) async =>

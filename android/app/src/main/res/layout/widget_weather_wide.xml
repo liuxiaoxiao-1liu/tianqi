@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 4×2：左侧大温度 + 天气图标，右侧城市与详情；中间一条 1dp 细线。
+     视觉与 App 的「天气头版」一致：不套卡片，靠字重、留白和细线分层。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -6,7 +8,7 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -16,8 +18,8 @@
 
         <ImageView
             android:id="@+id/widget_icon"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:alpha="0.92"
             android:contentDescription="@null"
             android:tint="#FFFFFFFF" />
@@ -27,16 +29,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif-light"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.04"
             android:maxLines="1"
             android:textColor="#FFFFFFFF"
-            android:textSize="34sp"
-            android:textStyle="bold" />
+            android:textSize="40sp" />
     </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="#24FFFFFF" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -45,39 +55,49 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.01"
             android:maxLines="1"
             android:textColor="#FFFFFFFF"
-            android:textSize="14sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_condition"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#E6FFFFFF"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/widget_highlow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#B3FFFFFF"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
+
+        <FrameLayout
+            android:id="@+id/widget_updated_rule"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:background="#1FFFFFFF" />
 
         <TextView
             android:id="@+id/widget_updated"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
+            android:letterSpacing="0.02"
             android:maxLines="1"
             android:textColor="#80FFFFFF"
-            android:textSize="10sp" />
+            android:textSize="9sp" />
     </LinearLayout>
 </LinearLayout>

@@ -69,14 +69,28 @@ has lib/data/api/qweather_api.dart "forecastDays = 7" "预报天数 = 7（套餐
 same_number lib/domain/cache_policy/c01_cache_key.dart "kCacheSchemaVersion = [0-9]+" docs/02-接口与数据契约.md "schemaVersion: int .*当前 [0-9]+" "缓存 schema 版本与契约文档一致"
 
 echo "== 4. 依赖与合规清单 =="
-for dep in flutter_riverpod http shared_preferences timezone intl geolocator connectivity_plus material_ui sensors_plus share_plus flutter_local_notifications cupertino_icons; do
+for dep in flutter_riverpod http shared_preferences timezone intl geolocator material_ui sensors_plus share_plus flutter_local_notifications; do
   has docs/10-第三方依赖与SDK清单.md "\`$dep\`" "依赖清单覆盖 $dep"
 done
 has docs/10-第三方依赖与SDK清单.md "ACCESS_COARSE_LOCATION" "依赖清单写明定位权限"
 has docs/10-第三方依赖与SDK清单.md "POST_NOTIFICATIONS" "依赖清单写明通知权限"
-has docs/10-第三方依赖与SDK清单.md "ACCESS_NETWORK_STATE" "依赖清单写明网络状态权限"
 has docs/10-第三方依赖与SDK清单.md "VIBRATE" "依赖清单写明震动权限"
 has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"
+
+# 1.2.1 瘦身清理：connectivity_plus 已移除，release 合并清单里没有 ACCESS_NETWORK_STATE。
+if grep "权限只有" README.md | grep -q "ACCESS_NETWORK_STATE"; then
+  bad "README 权限行仍宣称申请 ACCESS_NETWORK_STATE（该依赖已移除）"
+else
+  ok "README 权限行与合并清单一致（无 ACCESS_NETWORK_STATE）"
+fi
+
+# 分区数 6 → 5（生活指数删除）后，日上限推导必须与 RequestBudget 一致。
+has docs/02-接口与数据契约.md "ceil\(1440/15\)×5 \+ 40 = 520" "契约的日上限推导 = 5 分区（520）"
+if grep -q "616 次/天" docs/06-实现与验收.md; then
+  bad "docs/06 仍写 616 次/天（应为 520）"
+else
+  ok "docs/06 日上限口径已更新（无 616）"
+fi
 
 echo "== 5. 规模与依赖 =="
 actual_deps=$(awk '/^dependencies:/{f=1;next} /^dev_dependencies:/{f=0} f && /^  [a-z_0-9]+:/ && $1 != "flutter:" {c++} END{print c+0}' pubspec.yaml)

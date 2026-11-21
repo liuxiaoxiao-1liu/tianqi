@@ -15,6 +15,7 @@ class MinutelyBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return GlassCard(
+      variant: GlassVariant.frosted,
       foreground: foreground,
       padding: const EdgeInsets.symmetric(
         horizontal: UiSpacing.md,

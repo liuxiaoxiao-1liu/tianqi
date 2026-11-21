@@ -6,7 +6,6 @@ enum Capability {
   minutely('分钟级降水'),
   alert('官方预警'),
   aqiCn('中国国标 AQI'),
-  indices('生活指数'),
   typhoon('台风'),
   geocode('地理编码');
 

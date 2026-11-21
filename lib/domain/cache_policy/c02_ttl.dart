@@ -1,5 +1,5 @@
 /// 数据种类（C-02 分级 TTL）。
-enum TtlKind { minutely, current, aqi, daily, search, alerts, indices, aqiTrend }
+enum TtlKind { minutely, current, aqi, daily, search, alerts, aqiTrend }
 
 /// TTL 表（秒）。
 ///
@@ -12,8 +12,6 @@ const Map<TtlKind, int> kTtlSeconds = {
   TtlKind.search: 24 * 60 * 60,
   // 预警：和风更新不定（官方发布为准），10 分钟内重复拉没有收益。
   TtlKind.alerts: 10 * 60,
-  // 生活指数按天更新，6 小时足够，顺带避开「刚过零点还没出当天指数」。
-  TtlKind.indices: 6 * 60 * 60,
   // 空气质量预报每小时更新一次。
   TtlKind.aqiTrend: 60 * 60,
 };

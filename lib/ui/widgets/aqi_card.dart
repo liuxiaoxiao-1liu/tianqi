@@ -34,10 +34,10 @@ class _AqiCardState extends State<AqiCard> {
         ? UiStrings.aqiWindowShort
         : UiStrings.aqiWindow;
     final canExpand = aqi.items.isNotEmpty;
-    final realtime = aqi.realtime;
     final trend = aqi.trend;
 
     return GlassCard(
+      variant: GlassVariant.frosted,
       foreground: foreground,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +54,7 @@ class _AqiCardState extends State<AqiCard> {
             label:
                 '${UiStrings.semanticsAqi}，${aqi.value}，${aqi.bandLabel}，'
                 '${aqi.advice}'
-                '${aqi.primaryLabel == null ? '' : '，首要污染物 ${aqi.primaryLabel}'}'
-                '${realtime == null ? '' : '，${realtime.windowLabel} ${realtime.value}，${realtime.bandLabel}'}',
+                '${aqi.primaryLabel == null ? '' : '，首要污染物 ${aqi.primaryLabel}'}',
             child: Row(
               children: <Widget>[
                 Container(
@@ -115,44 +114,7 @@ class _AqiCardState extends State<AqiCard> {
               ],
             ),
           ),
-          // P1-3：可选的实时（当小时）口径第二行，与 24h 主口径并存而不是替换。
-          if (realtime != null) ...<Widget>[
-            const SizedBox(height: UiSpacing.xs),
-            Row(
-              children: <Widget>[
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: AqiColors.colorFor(realtime.colorKey),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: UiSpacing.xs),
-                Text(
-                  realtime.windowLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: foreground.secondary,
-                  ),
-                ),
-                const SizedBox(width: UiSpacing.xs),
-                Text(
-                  realtime.value,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: foreground.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: UiSpacing.xxs),
-                Text(
-                  realtime.bandLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: foreground.secondary,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          // P2-5：未来 24 小时趋势条（源缺失时整段不渲染）。
           if (trend != null) ...<Widget>[
             const SizedBox(height: UiSpacing.sm),
             _AqiTrendStrip(trend: trend, foreground: foreground),
@@ -264,7 +226,6 @@ class _AqiCardState extends State<AqiCard> {
     );
   }
 }
-
 
 /// P2-5：未来 24 小时 AQI 柱状条 + 最好/最差时段。
 ///

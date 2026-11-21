@@ -21,7 +21,6 @@ Future<String> buildDiagnostics(WidgetRef ref) async {
   final settings = ref.read(settingsProvider);
   final cityState = ref.read(cityListProvider);
   final weather = ref.read(weatherStateProvider);
-  final cost = ref.read(costProvider);
   final consent = ref.read(consentProvider);
 
   return buildDiagnosticReport(
@@ -38,10 +37,7 @@ Future<String> buildDiagnostics(WidgetRef ref) async {
     budgetMaxPerDay: repo.budget.maxPerDay,
     budgetMonth: repo.budget.monthCount,
     refreshIntervalMinutes: settings.refreshIntervalMinutes,
-    monthlyBudgetYuan: settings.monthlyBudgetYuan,
-    costFactor: cost.intervalMultiplier,
     consentStatus: _consentLabel(consent.status),
-    aqiMode: settings.showRealtimeAqi ? '24h 国标 + 实时 1h' : '24h 国标',
     sceneBackground: settings.sceneBackground,
     forecastDays: QWeatherApi.forecastDays,
     lastErrorKind: weather.error?.kind.name,

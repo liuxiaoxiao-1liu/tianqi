@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'domain/models/settings.dart';
 import 'domain/view/view_data.dart';
 import 'domain/widgets/home_widget_data.dart';
-import 'state/cost_notifier.dart';
 import 'state/notification_notifier.dart';
 import 'state/providers.dart';
 import 'state/scheduler.dart';
@@ -94,13 +93,6 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
             .budget
             .configureForInterval(next.refreshIntervalMinutes);
         _scheduler.setIntervalMinutes(next.refreshIntervalMinutes);
-      }
-    });
-
-    // S-04 结论变化 → 自动刷新间隔跟着变（预算越紧，刷得越省）。
-    ref.listen<CostState>(costProvider, (CostState? previous, CostState next) {
-      if (previous?.intervalMultiplier != next.intervalMultiplier) {
-        _scheduler.setCostFactor(next.intervalMultiplier);
       }
     });
 

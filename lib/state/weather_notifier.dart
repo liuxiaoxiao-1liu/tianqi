@@ -6,7 +6,6 @@ import '../core/startup_trace.dart';
 import '../data/repository/swr.dart';
 import '../domain/models/air_quality.dart';
 import '../domain/models/forecast_data.dart';
-import '../domain/models/life_index.dart';
 import '../domain/models/location.dart';
 import '../domain/models/minutely_point.dart';
 import '../domain/models/page_state.dart';
@@ -73,8 +72,6 @@ class _ComposeArgs {
     required this.minutelyStatus,
     required this.alerts,
     required this.alertsStatus,
-    required this.indices,
-    required this.indicesStatus,
     required this.aqiTrend,
     required this.aqiTrendStatus,
     required this.refreshing,
@@ -92,8 +89,6 @@ class _ComposeArgs {
   final SourceStatus minutelyStatus;
   final Section<List<WeatherAlert>>? alerts;
   final SourceStatus alertsStatus;
-  final Section<List<LifeIndex>>? indices;
-  final SourceStatus indicesStatus;
   final Section<List<AqiHourPoint>>? aqiTrend;
   final SourceStatus aqiTrendStatus;
   final bool refreshing;
@@ -139,13 +134,12 @@ class WeatherNotifier extends Notifier<WeatherState> {
       }
     });
 
-    // 单位 / AQI 口径变化 → 只重算 ViewData，不发请求（T-05 不产生网络请求）。
+    // 单位变化 → 只重算 ViewData，不发请求（T-05 不产生网络请求）。
     ref.listen<AppSettings>(settingsProvider, (
       AppSettings? previous,
       AppSettings next,
     ) {
-      if (previous?.units == next.units &&
-          previous?.showRealtimeAqi == next.showRealtimeAqi) {
+      if (previous?.units == next.units) {
         return;
       }
       _recompose();
@@ -162,40 +156,21 @@ class WeatherNotifier extends Notifier<WeatherState> {
   }
 
   /// 切换城市并立即加载（§3.4：有缓存立刻显示，再后台刷新）。
-  ///
-  /// 切城市是用户的显式动作，按「手动刷新」对待（预算耗尽时仍允许）。
   Future<void> loadCity(Location loc, {bool force = false}) async {
     _loadingId = loc.id;
-    await _load(loc, force: force, manual: true);
+    await _load(loc, force: force);
   }
 
-  /// 刷新。`manual: true` 表示用户显式触发（下拉/重试），预算耗尽时仍允许。
-  Future<void> refresh({bool force = true, bool manual = false}) async {
+  /// 刷新。`force: true` 表示忽略 TTL 立刻请求。
+  Future<void> refresh({bool force = true}) async {
     final loc = state.location ?? ref.read(cityListProvider).current;
     if (loc == null) return;
-    await _load(loc, force: force, manual: manual);
+    await _load(loc, force: force);
   }
 
-  Future<void> retry() => refresh(force: true, manual: true);
+  Future<void> retry() => refresh(force: true);
 
-  Future<void> _load(
-    Location loc, {
-    required bool force,
-    bool manual = false,
-  }) async {
-    // P1-2 / P4-7：S-04 真正接线——预算耗尽后只接受手动刷新，自动刷新直接跳过网络。
-    final cost = ref.read(costProvider.notifier).evaluate(manual: manual);
-    if (cost.blocksAutomatic && !manual) {
-      state = state.copyWith(
-        page: state.page,
-        error: const AppError(
-          kind: ErrorKind.rateLimited,
-          message: 'cost_degrade_to_cache',
-        ),
-      );
-      return;
-    }
-
+  Future<void> _load(Location loc, {required bool force}) async {
     final token = ++_loadToken;
     final repo = ref.read(repositoryProvider);
     final clock = ref.read(clockProvider);
@@ -217,7 +192,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
     final cachedAqi = snapshot?.aqi;
     final cachedMinutely = snapshot?.minutely;
     final cachedAlerts = snapshot?.alerts;
-    final cachedIndices = snapshot?.indices;
     final cachedAqiTrend = snapshot?.aqiTrend;
 
     if (cachedForecast != null) {
@@ -233,10 +207,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
             : SourceStatus.stale,
         alerts: cachedAlerts,
         alertsStatus: cachedAlerts == null
-            ? SourceStatus.absent
-            : SourceStatus.stale,
-        indices: cachedIndices,
-        indicesStatus: cachedIndices == null
             ? SourceStatus.absent
             : SourceStatus.stale,
         aqiTrend: cachedAqiTrend,
@@ -298,10 +268,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
         alertsStatus: cachedAlerts == null
             ? SourceStatus.absent
             : SourceStatus.stale,
-        indices: cachedIndices,
-        indicesStatus: cachedIndices == null
-            ? SourceStatus.absent
-            : SourceStatus.stale,
         aqiTrend: cachedAqiTrend,
         aqiTrendStatus: cachedAqiTrend == null
             ? SourceStatus.absent
@@ -324,17 +290,15 @@ class WeatherNotifier extends Notifier<WeatherState> {
     final aqiResult = results[0] as _Collected<AirQuality>;
     final minutelyResult = results[1] as _Collected<List<MinutelyPoint>>;
 
-    // ---- 阶段 4：预警 + 生活指数（不阻塞首屏；两路并行，首屏并发仍 ≤ 2）----
+    // ---- 阶段 4：预警 + 空气质量趋势（不阻塞首屏；两路并行，首屏并发仍 ≤ 2）----
     final tailResults = await Future.wait<dynamic>(<Future<dynamic>>[
       _collect<List<WeatherAlert>>(repo.watchAlerts(loc, force: force)),
-      _collect<List<LifeIndex>>(repo.watchIndices(loc, force: force)),
       _collect<List<AqiHourPoint>>(repo.watchAqiTrend(loc, force: force)),
     ]);
     if (token != _loadToken) return;
 
     final alertsResult = tailResults[0] as _Collected<List<WeatherAlert>>;
-    final indicesResult = tailResults[1] as _Collected<List<LifeIndex>>;
-    final aqiTrendResult = tailResults[2] as _Collected<List<AqiHourPoint>>;
+    final aqiTrendResult = tailResults[1] as _Collected<List<AqiHourPoint>>;
 
     state = _compose(
       loc: loc,
@@ -348,8 +312,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       alertsStatus: alertsResult.section == null
           ? (cachedAlerts == null ? alertsResult.status : SourceStatus.stale)
           : alertsResult.status,
-      indices: indicesResult.section,
-      indicesStatus: indicesResult.status,
       aqiTrend: aqiTrendResult.section,
       aqiTrendStatus: aqiTrendResult.status,
       refreshing: false,
@@ -358,13 +320,10 @@ class WeatherNotifier extends Notifier<WeatherState> {
           aqiResult.error ??
           minutelyResult.error ??
           alertsResult.error ??
-          indicesResult.error ??
           aqiTrendResult.error,
       clockNow: clock.now(),
       snapshot: snapshot,
     );
-    // 一轮请求结束：用最新计数重新评估成本（驱动调度器降频与提示）。
-    ref.read(costProvider.notifier).evaluate();
   }
 
   Future<_Collected<T>> _collect<T>(Stream<SwrEvent<T>> stream) async {
@@ -422,8 +381,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
     required SourceStatus minutelyStatus,
     required Section<List<WeatherAlert>>? alerts,
     required SourceStatus alertsStatus,
-    required Section<List<LifeIndex>>? indices,
-    required SourceStatus indicesStatus,
     required Section<List<AqiHourPoint>>? aqiTrend,
     required SourceStatus aqiTrendStatus,
     required bool refreshing,
@@ -439,8 +396,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       minutelyStatus: minutelyStatus,
       alerts: alerts,
       alertsStatus: alertsStatus,
-      indices: indices,
-      indicesStatus: indicesStatus,
       aqiTrend: aqiTrend,
       aqiTrendStatus: aqiTrendStatus,
       refreshing: refreshing,
@@ -464,8 +419,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       minutelyStatus: args.minutelyStatus,
       alerts: args.alerts,
       alertsStatus: args.alertsStatus,
-      indices: args.indices,
-      indicesStatus: args.indicesStatus,
       aqiTrend: args.aqiTrend,
       aqiTrendStatus: args.aqiTrendStatus,
       refreshing: args.refreshing,
@@ -485,8 +438,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
     required SourceStatus minutelyStatus,
     required Section<List<WeatherAlert>>? alerts,
     required SourceStatus alertsStatus,
-    required Section<List<LifeIndex>>? indices,
-    required SourceStatus indicesStatus,
     required Section<List<AqiHourPoint>>? aqiTrend,
     required SourceStatus aqiTrendStatus,
     required bool refreshing,
@@ -504,8 +455,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       minutelyStatus: minutelyStatus,
       alerts: alerts,
       alertsStatus: alertsStatus,
-      indices: indices,
-      indicesStatus: indicesStatus,
       aqiTrend: aqiTrend,
       aqiTrendStatus: aqiTrendStatus,
       refreshing: refreshing,
@@ -519,7 +468,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       SourceKind.aqi: aqiStatus,
       SourceKind.minutely: minutelyStatus,
       SourceKind.alerts: alertsStatus,
-      SourceKind.indices: indicesStatus,
       SourceKind.aqiTrend: aqiTrendStatus,
     };
 
@@ -556,14 +504,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
           _ => null,
         },
         cachedAlerts: alertsStatus == SourceStatus.stale ? alerts : null,
-        indices: switch (indicesStatus) {
-          SourceStatus.error => Err<Section<List<LifeIndex>>>(
-            error ?? const AppError(kind: ErrorKind.unknown),
-          ),
-          SourceStatus.fresh || SourceStatus.stale =>
-            indices == null ? null : Ok<Section<List<LifeIndex>>>(indices),
-          _ => null,
-        },
         aqiTrend: switch (aqiTrendStatus) {
           SourceStatus.error => Err<Section<List<AqiHourPoint>>>(
             error ?? const AppError(kind: ErrorKind.unknown),
@@ -588,7 +528,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
       aqi: pageData.aqi,
       minutely: pageData.minutely,
       alerts: pageData.alerts,
-      indices: pageData.indices,
       aqiTrend: pageData.aqiTrend,
       degraded: pageData.degraded.addAll(page.degraded.values),
     );
@@ -605,7 +544,6 @@ class WeatherNotifier extends Notifier<WeatherState> {
         aqi: mergedData.aqi,
         minutely: mergedData.minutely,
         alerts: mergedData.alerts?.data ?? const [],
-        indices: mergedData.indices,
         aqiTrend: mergedData.aqiTrend,
         degraded: mergedData.degraded,
         capabilities: null,

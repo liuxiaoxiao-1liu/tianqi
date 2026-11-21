@@ -1,5 +1,7 @@
-// 二级页面统一壳：顶部写实场景带 + 圆角浅色内容面板。
-// 城市/搜索/设置共用，避免从照片主屏进入纯白页面时视觉断裂。
+// 二级页面统一壳：全屏写实场景 + 渐变雾面内容层。
+//
+// 透明显影：场景始终可见，内容靠「渐变雾面」而不是白色卡片托底；
+// 只有弹窗/底部面板才是完整玻璃。雾面浓度按信息密度分三档。
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,18 @@ import '../theme/u02_gradient.dart';
 import '../u05_budget.dart';
 import '../../state/providers.dart';
 
+/// 内容层浓度：浏览页最轻，阅读页最重。
+enum ScenePageSurface {
+  /// 城市/搜索/关于：场景清晰，内容直接排在淡淡的雾面上。
+  clear,
+
+  /// 设置/关于：中等雾面，保证表单与分组可读。
+  veil,
+
+  /// 隐私/日志/预警详情：阅读浓度，长文稳定。
+  paper,
+}
+
 class ScenePageScaffold extends ConsumerStatefulWidget {
   const ScenePageScaffold({
     required this.title,
@@ -19,6 +33,7 @@ class ScenePageScaffold extends ConsumerStatefulWidget {
     this.actions = const <Widget>[],
     this.resizeToAvoidBottomInset = true,
     this.useScene = true,
+    this.surface = ScenePageSurface.veil,
   });
 
   final String title;
@@ -32,6 +47,9 @@ class ScenePageScaffold extends ConsumerStatefulWidget {
   /// —— 读它会构建 WeatherNotifier，进而触发定位与网络请求，等于「先收集、后同意」。
   /// 这类页面传 `false`：用中性渐变 + 无场景层。
   final bool useScene;
+
+  /// 内容层浓度；默认中等。
+  final ScenePageSurface surface;
 
   @override
   ConsumerState<ScenePageScaffold> createState() => _ScenePageScaffoldState();
@@ -72,6 +90,16 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
     final sheetTop = topInset + kSceneSheetTopDp;
     final scrimColor = ink.darkInk ? Colors.white : Colors.black;
 
+    // 内容层浓度：浅色页用浅雾面，深色页用深雾面；阅读页更浓。
+    final double baseAlpha = switch (widget.surface) {
+      ScenePageSurface.clear => 0.45,
+      ScenePageSurface.veil => 0.72,
+      ScenePageSurface.paper => 0.86,
+    };
+    final double veilAlpha = theme.brightness == Brightness.dark
+        ? (baseAlpha < 0.62 ? 0.62 : baseAlpha)
+        : baseAlpha;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -89,64 +117,69 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
       ),
       child: Scaffold(
         resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: Colors.transparent,
         body: Stack(
           children: <Widget>[
-            // 顶部场景带：静态图，不跑动画。
+            // 全屏场景：二级页也能看见天气，而不是从照片主屏掉进一块纯白。
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: colors,
+                    stops: const <double>[0, 0.55, 1],
+                  ),
+                ),
+              ),
+            ),
+            if (sceneInput != null)
+              Positioned.fill(
+                child: WeatherSceneLayer(
+                  input: sceneInput,
+                  // 二级页只做静态场景，不跑逐帧动画。
+                  reduceMotion: true,
+                  // 顶部对齐，标题区与配色表（素材 0–42%）保持一致。
+                  topAnchored: true,
+                ),
+              ),
+            // 标题区局部压暗/提亮，保证返回键和标题可读。
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               height: photoHeight,
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: colors,
-                        stops: const <double>[0, 0.55, 1],
-                      ),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        scrimColor.withValues(alpha: ink.bandScrimOpacity),
+                        Colors.transparent,
+                      ],
+                      stops: const <double>[0, 0.75],
                     ),
                   ),
-                  if (sceneInput != null)
-                    WeatherSceneLayer(
-                      input: sceneInput,
-                      reduceMotion: true,
-                      topAnchored: true,
-                    ),
-                  // 标题区局部压暗/提亮，保证返回键和标题可读。
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          scrimColor.withValues(alpha: ink.bandScrimOpacity),
-                          Colors.transparent,
-                        ],
-                        stops: const <double>[0, 0.75],
-                      ),
-                    ),
-                  ),
-                  // 场景带溶进内容面板。
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          Colors.transparent,
-                          theme.scaffoldBackgroundColor,
-                        ],
-                        stops: const <double>[0.55, 1],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
+            ),
+            // 渐变雾面：从内容顶部开始，0 → 目标浓度，背景仍然透出来。
+            Positioned(
+              top: sheetTop,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(child: _PageVeil(alpha: veilAlpha)),
+            ),
+            // 内容：直接落在雾面上，不再套一层白色面板。
+            Positioned(
+              top: sheetTop,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(top: false, child: widget.body),
             ),
 
             // 顶栏：透明返回 + 标题 + 页面动作。
@@ -166,9 +199,9 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
                           width: kMinTouchTarget,
                           height: kMinTouchTarget,
                           decoration: BoxDecoration(
-                            color: foreground.cardColor,
+                            color: foreground.frostColor,
                             shape: BoxShape.circle,
-                            border: Border.all(color: foreground.borderColor),
+                            border: Border.all(color: foreground.dividerColor),
                           ),
                           child: BackButton(color: foreground.primary),
                         ),
@@ -181,6 +214,7 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
                             style: theme.textTheme.titleLarge?.copyWith(
                               color: foreground.primary,
                               fontWeight: FontWeight.w600,
+                              shadows: foreground.textShadow,
                             ),
                           ),
                         ),
@@ -189,9 +223,11 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
                             width: kMinTouchTarget,
                             height: kMinTouchTarget,
                             decoration: BoxDecoration(
-                              color: foreground.cardColor,
+                              color: foreground.frostColor,
                               shape: BoxShape.circle,
-                              border: Border.all(color: foreground.borderColor),
+                              border: Border.all(
+                                color: foreground.dividerColor,
+                              ),
                             ),
                             child: action,
                           ),
@@ -202,26 +238,35 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
                 ),
               ),
             ),
-
-            // 内容面板：浅色圆角，保证表单/列表可读性。
-            Positioned(
-              top: sheetTop,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(UiRadius.xl),
-                ),
-                child: ColoredBox(
-                  color: theme.scaffoldBackgroundColor,
-                  child: SafeArea(top: false, child: widget.body),
-                ),
-              ),
-            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 渐变雾面：顶部完全透明，约 16% 处达到目标浓度，向下保持一致。
+class _PageVeil extends StatelessWidget {
+  const _PageVeil({required this.alpha});
+
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).scaffoldBackgroundColor;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            color.withValues(alpha: 0),
+            color.withValues(alpha: alpha),
+          ],
+          stops: const <double>[0, 0.16],
+        ),
+      ),
+      child: const SizedBox.expand(),
     );
   }
 }

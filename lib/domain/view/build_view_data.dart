@@ -9,7 +9,6 @@ import '../models/air_quality.dart';
 import '../models/day_point.dart';
 import '../models/forecast_data.dart';
 import '../models/hour_point.dart';
-import '../models/life_index.dart';
 import '../models/location.dart';
 import '../models/minutely_point.dart';
 import '../models/settings.dart';
@@ -45,7 +44,6 @@ ViewData buildViewData({
   Section<AirQuality>? aqi,
   Section<List<MinutelyPoint>>? minutely,
   List<WeatherAlert> alerts = const [],
-  Section<List<LifeIndex>>? indices,
   Section<List<AqiHourPoint>>? aqiTrend,
   DegradedFlags degraded = const DegradedFlags(),
   UiCapabilities? capabilities,
@@ -321,19 +319,8 @@ ViewData buildViewData({
         }
       }
 
-      // P1-3：设置打开且源给了 1 小时值时，补一条实时口径（不替换主口径）。
-      final realtimeAqi = settings.showRealtimeAqi ? aq.cnAqi1h : null;
-      final realtimeBand = aqiBandInfo(realtimeAqi);
       aqiView = AqiView(
         trend: trendView,
-        realtime: realtimeAqi == null
-            ? null
-            : AqiRealtimeView(
-                value: fmt.format(realtimeAqi.toDouble(), ValueStyle.aqi),
-                bandLabel: realtimeBand.label,
-                colorKey: realtimeBand.colorKey,
-                windowLabel: '实时 1 小时',
-              ),
         value: fmt.format(reading.value!.toDouble(), ValueStyle.aqi),
         bandLabel: band.label,
         colorKey: band.colorKey,
@@ -391,18 +378,6 @@ ViewData buildViewData({
     alertOverflow = merged.overflowCount;
   }
 
-  // 生活指数（P2-4）：源给了就展示；没给就保持空，W-16 建议仍是兜底。
-  final lifeIndexes = <LifeIndexView>[
-    for (final item in (indices?.data ?? const <LifeIndex>[]))
-      if (item.isUsable)
-        LifeIndexView(
-          name: item.name,
-          category: item.category,
-          text: item.text,
-          isStrong: item.isStrong,
-        ),
-  ];
-
   // 建议（W-16）
   final advice = buildAdvice(
     AdviceInput(
@@ -452,7 +427,6 @@ ViewData buildViewData({
     minutelyLabel: minutelyLabel,
     aqi: aqiView,
     alerts: alertViews,
-    indices: lifeIndexes,
     alertOverflow: alertOverflow,
     dateHeader: fmt.dateHeader(now, tz, timeBase),
     isStale:

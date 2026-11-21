@@ -6,7 +6,6 @@ import '../../domain/models/forecast_data.dart';
 import '../../domain/models/geo_point.dart';
 import '../../domain/models/geocandidate.dart';
 import '../../domain/models/hour_point.dart';
-import '../../domain/models/life_index.dart';
 import '../../domain/models/minutely_point.dart';
 import '../../domain/models/weather_alert.dart';
 import '../../domain/provider/s06_mapping.dart';
@@ -248,13 +247,6 @@ class QWeatherApi {
   /// 空气质量逐小时预报：`/airquality/v1/hourly/{lat}/{lon}`（未来 24h）。
   Uri airHourlyUri(GeoPoint p) => _v1Uri('/airquality/v1/hourly', p);
 
-  /// 生活指数：v7 `/v7/indices/1d?location={lon},{lat}&type=0`（0 = 全部类型）。
-  Uri indicesUri(GeoPoint p, {String type = '0'}) => _uri('/v7/indices/1d', {
-    'location': '${p.lon},${p.lat}',
-    'type': type,
-    'lang': 'zh',
-  });
-
   /// 预警：v1 `weatheralert/current`；无预警时 `metadata.zeroResult == true`。
   Future<Result<List<WeatherAlert>>> fetchAlerts(GeoPoint p) async {
     final result = await _get(alertUri(p));
@@ -278,30 +270,6 @@ class QWeatherApi {
       return Ok<List<AqiHourPoint>>(decodeAqiTrend(json));
     } catch (e) {
       return Err<List<AqiHourPoint>>(
-        AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
-      );
-    }
-  }
-
-  /// 生活指数：type=0 一次拿全部类型；404/无数据按「空」处理（部分地区无指数服务）。
-  Future<Result<List<LifeIndex>>> fetchIndices(GeoPoint p) async {
-    final result = await _get(indicesUri(p));
-    final json = result.valueOrNull;
-    if (json == null) return Err<List<LifeIndex>>(result.errorOrNull!);
-
-    final code = json['code']?.toString() ?? '';
-    if (code == '204' || code == '404') {
-      return const Ok<List<LifeIndex>>(<LifeIndex>[]);
-    }
-    if (code != '200') {
-      return Err<List<LifeIndex>>(
-        qweatherErrorForCode(code, body: json['message']?.toString()),
-      );
-    }
-    try {
-      return Ok<List<LifeIndex>>(decodeIndices(json));
-    } catch (e) {
-      return Err<List<LifeIndex>>(
         AppError(kind: ErrorKind.decodeError, message: 'decode: $e', cause: e),
       );
     }
@@ -535,15 +503,13 @@ class QWeatherApi {
     }).toList();
   }
 
-  /// 空气质量：中国国标取 `cn-mee`（24h），其次 `cn-mee-1h`；污染物统一 μg/m³。
+  /// 空气质量：中国国标取 `cn-mee`（24h），缺失时退回 `cn-mee-1h`；污染物统一 μg/m³。
   static AirQuality? decodeAir(Map<String, dynamic> json, {required int now}) {
     final indexes = (json['indexes'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .toList();
-    // P1-3：两个口径都留下——24h 国标是主口径，1h 是设置里可选并排显示的次口径。
-    final cnAqi1h = _aqiOf(indexes, 'cn-mee-1h');
     int? cnAqi = _aqiOf(indexes, 'cn-mee');
-    cnAqi ??= cnAqi1h;
+    cnAqi ??= _aqiOf(indexes, 'cn-mee-1h');
     final usAqi = _aqiOf(indexes, 'us-epa');
 
     final pollutants = <String, double?>{
@@ -589,7 +555,6 @@ class QWeatherApi {
     return AirQuality(
       time: now,
       cnAqi: cnAqi,
-      cnAqi1h: cnAqi1h,
       usAqi: usAqi,
       pm25: pollutants['pm25'],
       pm10: pollutants['pm10'],
@@ -674,22 +639,6 @@ class QWeatherApi {
       if (aqi != null) return aqi.round();
     }
     return null;
-  }
-
-  /// 生活指数：过滤掉读不出意思的条目；按类型码排序保证列表稳定。
-  static List<LifeIndex> decodeIndices(Map<String, dynamic> json) {
-    final list = (json['daily'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(LifeIndex.fromJson)
-        .whereType<LifeIndex>()
-        .where((i) => i.isUsable)
-        .toList();
-    list.sort((a, b) {
-      final ai = int.tryParse(a.type) ?? 99;
-      final bi = int.tryParse(b.type) ?? 99;
-      return ai.compareTo(bi);
-    });
-    return list;
   }
 
   /// 分钟级：5 分钟粒度 → 内部 15 分钟粒度（W-14 按 900s 步长设计）。

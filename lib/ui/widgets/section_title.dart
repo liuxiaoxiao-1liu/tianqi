@@ -32,6 +32,7 @@ class SectionTitle extends StatelessWidget {
                 color: foreground.primary,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.2,
+                shadows: foreground.textShadow,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -62,6 +63,7 @@ class MetaRow extends StatelessWidget {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall?.copyWith(
       color: foreground.secondary,
+      shadows: foreground.textShadow,
     );
     return Row(
       children: <Widget>[
@@ -119,9 +121,9 @@ class HintPill extends StatelessWidget {
         vertical: UiSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: background ?? foreground.cardStrongColor,
+        color: background ?? foreground.frostColor,
         borderRadius: BorderRadius.circular(UiRadius.pill),
-        border: Border.all(color: foreground.borderColor),
+        border: Border.all(color: foreground.dividerColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -133,7 +135,10 @@ class HintPill extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              style: theme.textTheme.labelSmall?.copyWith(color: color),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                shadows: foreground.textShadow,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

@@ -19,6 +19,7 @@ class AdviceBar extends StatelessWidget {
         ? const <String>[UiStrings.stableWeather]
         : advice;
     return GlassCard(
+      variant: GlassVariant.plain,
       foreground: foreground,
       semanticsLabel: '${UiStrings.semanticsAdvice}，${items.join('，')}',
       child: Column(

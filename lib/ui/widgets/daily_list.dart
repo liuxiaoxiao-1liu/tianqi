@@ -43,6 +43,7 @@ class _DailyListState extends State<DailyList> {
     final visible = source.take(kMaxForecastDays).toList();
     if (visible.isEmpty) {
       return GlassCard(
+        variant: GlassVariant.frosted,
         foreground: widget.foreground,
         child: InlineEmpty(foreground: widget.foreground),
       );
@@ -53,6 +54,7 @@ class _DailyListState extends State<DailyList> {
         : null;
 
     return GlassCard(
+      variant: GlassVariant.frosted,
       foreground: widget.foreground,
       padding: const EdgeInsets.symmetric(vertical: UiSpacing.md),
       child: Column(
@@ -65,7 +67,15 @@ class _DailyListState extends State<DailyList> {
           ),
           const SizedBox(height: UiSpacing.xs),
           // U-05：条数固定（7 天，由 kMaxForecastDays 决定），用 Column 比嵌套 ListView 更可控。
-          for (var i = 0; i < visible.length; i++)
+          for (var i = 0; i < visible.length; i++) ...<Widget>[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: UiSpacing.lg),
+                child: Container(
+                  height: 1,
+                  color: widget.foreground.dividerColor,
+                ),
+              ),
             StaggeredEntry(
               key: ValueKey<int>(visible[i].time),
               index: i,
@@ -82,6 +92,7 @@ class _DailyListState extends State<DailyList> {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );

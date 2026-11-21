@@ -21,6 +21,3 @@ enum WeatherKind {
 
 /// 强度（W-02）。
 enum Intensity { none, light, moderate, heavy }
-
-/// 昼夜（W-04）。
-enum DayPhase { day, night }

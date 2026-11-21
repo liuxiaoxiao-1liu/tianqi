@@ -48,6 +48,7 @@ class HourlyStrip extends StatelessWidget {
 
     if (hours.isEmpty) {
       return GlassCard(
+        variant: GlassVariant.frosted,
         foreground: foreground,
         child: InlineEmpty(foreground: foreground),
       );
@@ -83,6 +84,7 @@ class HourlyStrip extends StatelessWidget {
         maxTemp != null && minTemp != null && maxTemp != minTemp;
 
     return GlassCard(
+      variant: GlassVariant.plain,
       foreground: foreground,
       padding: const EdgeInsets.symmetric(vertical: UiSpacing.md),
       child: Column(
@@ -111,6 +113,19 @@ class HourlyStrip extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
+                    // 6% 极浅墨带：只托住曲线与概率，不把整个区块做成卡片。
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: headerHeight - UiSpacing.xs,
+                      height: curveHeight + probHeight + UiSpacing.sm,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: foreground.rowTint,
+                          borderRadius: BorderRadius.circular(UiRadius.md),
+                        ),
+                      ),
+                    ),
                     if (points.length >= 2)
                       Positioned(
                         left: 0,

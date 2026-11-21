@@ -6,7 +6,7 @@ import '../domain/models/settings.dart';
 import '../data/settings/settings_store.dart';
 import 'providers.dart';
 
-/// 设置状态（单位、刷新间隔、预算、默认城市）。
+/// 设置状态（单位、刷新间隔、默认城市）。
 class SettingsNotifier extends Notifier<AppSettings> {
   @override
   AppSettings build() {
@@ -31,14 +31,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setRefreshIntervalMinutes(int minutes) =>
       update(state.copyWith(refreshIntervalMinutes: minutes));
 
-  Future<void> setMonthlyBudget(double yuan) =>
-      update(state.copyWith(monthlyBudgetYuan: yuan));
-
   Future<void> setReduceMotion(bool value) =>
       update(state.copyWith(reduceMotion: value));
-
-  Future<void> setShowRealtimeAqi(bool value) =>
-      update(state.copyWith(showRealtimeAqi: value));
 
   Future<void> setSceneBackground(bool value) =>
       update(state.copyWith(sceneBackground: value));

@@ -13,8 +13,8 @@ import '../../state/providers.dart';
 import '../../state/search_notifier.dart';
 import '../widgets/nearby_cities_section.dart';
 import '../widgets/search_history_section.dart';
-import '../widgets/page_card.dart';
 import '../widgets/scene_page_scaffold.dart';
+import '../widgets/surface.dart';
 
 /// 城市搜索页。
 class SearchScreen extends ConsumerStatefulWidget {
@@ -120,6 +120,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     return ScenePageScaffold(
       title: UiStrings.searchTitle,
+      surface: ScenePageSurface.clear,
       resizeToAvoidBottomInset: true,
       body: Column(
         children: <Widget>[
@@ -163,7 +164,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                 ),
                 filled: true,
-                fillColor: pageFieldColorOf(context),
+                fillColor: pageFieldColorOf(context).withValues(alpha: 0.55),
               ),
             ),
           ),
@@ -232,12 +233,9 @@ class _SearchBody extends StatelessWidget {
           itemCount: state.results.length,
           itemBuilder: (BuildContext context, int index) {
             final candidate = state.results[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: UiSpacing.sm),
-              child: _CandidateTile(
-                candidate: candidate,
-                onTap: () => onSelect(candidate),
-              ),
+            return _CandidateTile(
+              candidate: candidate,
+              onTap: () => onSelect(candidate),
             );
           },
         ),
@@ -348,64 +346,58 @@ class _CandidateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final population = _populationLabel(candidate.population);
-    return PageCard(
-      padding: EdgeInsets.zero,
-      child: Semantics(
-        button: true,
-        label:
-            '${candidate.name}，${candidate.subtitle}'
-            '${population == null ? '' : '，$population'}',
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: kMinTouchTarget),
-            padding: const EdgeInsets.symmetric(
-              horizontal: UiSpacing.md,
-              vertical: UiSpacing.sm,
+    return Semantics(
+      button: true,
+      label:
+          '${candidate.name}，${candidate.subtitle}'
+          '${population == null ? '' : '，$population'}',
+      excludeSemantics: true,
+      child: HairlineRow(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: UiSpacing.md,
+          vertical: UiSpacing.sm,
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.location_city,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  Icons.location_city,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: UiSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        candidate.name,
-                        style: theme.textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (candidate.subtitle.isNotEmpty)
-                        Text(
-                          candidate.subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      if (population != null)
-                        Text(
-                          population,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                        ),
-                    ],
+            const SizedBox(width: UiSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    candidate.name,
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const Icon(Icons.add),
-              ],
+                  if (candidate.subtitle.isNotEmpty)
+                    Text(
+                      candidate.subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (population != null)
+                    Text(
+                      population,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                    ),
+                ],
+              ),
             ),
-          ),
+            const Icon(Icons.add),
+          ],
         ),
       ),
     );

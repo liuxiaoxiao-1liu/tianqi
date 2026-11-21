@@ -42,12 +42,18 @@ ViewData _view() => buildViewData(
 );
 
 void main() {
-  test('分享文字含城市/温度/天气，但不含坐标', () {
-    final text = shareTextFor(_view());
+  test('分享文字含城市/温度/天气/体感/建议/更新时间，但不含坐标', () {
+    final view = _view();
+    final text = shareTextFor(view);
 
     expect(text, contains('浙江·杭州'));
     expect(text, contains('°C'));
     expect(text, contains(UiStrings.appTitle));
+    expect(text, contains(view.feelsLabel));
+    expect(text, contains(view.updatedLabel));
+    if (view.advice.isNotEmpty) {
+      expect(text, contains(view.advice.first));
+    }
     // 硬约束：坐标不出现在分享文本里（任一常见格式）。
     expect(text, isNot(contains('30.29')));
     expect(text, isNot(contains('120.16')));

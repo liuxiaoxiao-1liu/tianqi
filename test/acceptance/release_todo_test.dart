@@ -44,12 +44,12 @@ void main() {
   setUpAll(tz_data.initializeTimeZones);
 
   group('P1-1 15 分钟档连续挂 24h 不被本地节流', () {
-    test('日上限随刷新间隔推导，96 轮 × 4 分区不触发 local_throttle', () {
+    test('日上限随刷新间隔推导，96 轮 × 5 分区不触发 local_throttle', () {
       final clock = FixedClock(kNow);
       final budget = RequestBudget(clock: clock)..configureForInterval(15);
 
-      // 24h / 15min = 96 轮；每轮 6 个分区（forecast/aqi/minutely/alerts/indices/aqiTrend）。
-      expect(budget.maxPerDay, 96 * 6 + 40);
+      // 24h / 15min = 96 轮；每轮 5 个分区（forecast/aqi/minutely/alerts/aqiTrend）。
+      expect(budget.maxPerDay, 96 * 5 + 40);
 
       for (var cycle = 0; cycle < 96; cycle++) {
         for (final key in <String>[
@@ -57,7 +57,6 @@ void main() {
           'aqi',
           'minutely',
           'alerts',
-          'indices',
           'aqiTrend',
         ]) {
           expect(
@@ -82,38 +81,30 @@ void main() {
     });
   });
 
-  group('P1-3 实时 AQI 双口径', () {
-    test('同时解析 24h 国标与 1h 实时值', () {
-      final aq = QWeatherApi.decodeAir(<String, dynamic>{
+  group('P1-3 AQI 口径', () {
+    test('24h 国标优先，缺 24h 时回落到 1h（不空着）', () {
+      final both = QWeatherApi.decodeAir(<String, dynamic>{
         'indexes': <Map<String, dynamic>>[
           {'code': 'cn-mee', 'aqi': 82},
           {'code': 'cn-mee-1h', 'aqi': 95},
         ],
         'pollutants': const <Map<String, dynamic>>[],
       }, now: kNow);
+      expect(both?.cnAqi, 82);
 
-      expect(aq, isNotNull);
-      expect(aq!.cnAqi, 82);
-      expect(aq.cnAqi1h, 95);
-    });
-
-    test('只有 1h 值时主口径回落到 1h（不空着）', () {
-      final aq = QWeatherApi.decodeAir(<String, dynamic>{
+      final only1h = QWeatherApi.decodeAir(<String, dynamic>{
         'indexes': <Map<String, dynamic>>[
           {'code': 'cn-mee-1h', 'aqi': 61},
         ],
         'pollutants': const <Map<String, dynamic>>[],
       }, now: kNow);
-
-      expect(aq?.cnAqi, 61);
-      expect(aq?.cnAqi1h, 61);
+      expect(only1h?.cnAqi, 61);
     });
 
-    test('1h 值随缓存快照往返不丢', () {
-      const aq = AirQuality(time: kNow, cnAqi: 82, cnAqi1h: 95);
+    test('国标 AQI 随缓存快照往返不丢', () {
+      const aq = AirQuality(time: kNow, cnAqi: 82);
       final restored = AirQuality.fromApiJson(aq.toApiJson());
       expect(restored.cnAqi, 82);
-      expect(restored.cnAqi1h, 95);
     });
   });
 

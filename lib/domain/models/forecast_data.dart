@@ -3,7 +3,6 @@ import 'current_weather.dart';
 import 'day_point.dart';
 import 'hour_point.dart';
 import 'minutely_point.dart';
-import 'life_index.dart';
 import 'snapshot.dart';
 import 'weather_alert.dart';
 
@@ -56,7 +55,6 @@ class PageData {
     this.aqi,
     this.minutely,
     this.alerts,
-    this.indices,
     this.aqiTrend,
     this.degraded = const DegradedFlags(),
   });
@@ -65,9 +63,6 @@ class PageData {
   final Section<AirQuality>? aqi;
   final Section<List<MinutelyPoint>>? minutely;
   final Section<List<WeatherAlert>>? alerts;
-
-  /// 生活指数（P2-4）。
-  final Section<List<LifeIndex>>? indices;
 
   /// 空气质量逐小时预报（P2-5）。
   final Section<List<AqiHourPoint>>? aqiTrend;
@@ -101,8 +96,6 @@ enum DegradedFlag {
   /// 分钟级降水缺失（提示条不出现）。
   minutely,
 
-  /// 生活指数缺失（卡片隐藏，W-16 建议兜底）。
-  indices,
 
   /// 空气质量趋势缺失（趋势条隐藏，当前值不受影响）。
   aqiTrend,

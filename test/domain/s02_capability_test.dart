@@ -73,8 +73,8 @@ void main() {
   });
 
   group('S-02 枚举完整性', () {
-    test('9 个能力位都有中文标签', () {
-      expect(Capability.values, hasLength(9));
+    test('8 个能力位都有中文标签', () {
+      expect(Capability.values, hasLength(8));
       for (final c in Capability.values) {
         expect(c.label, isNotEmpty, reason: c.name);
       }

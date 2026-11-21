@@ -52,48 +52,28 @@ abstract final class UiRadius {
   static const double pill = 999;
 }
 
-/// 浅色内容页（城市/搜索/设置/关于）的卡片底色与描边。
+/// 浅色内容页（城市/搜索/设置/关于）的描边与输入框填充。
 /// 不用 Material 的 surfaceContainer：蓝种子会带出淡紫，和首页玻璃不是一套。
 ///
-/// 纯白卡片放在 `#F7F9FC` 页底上只差 1% 亮度，光靠底色分层是看不出来的，
-/// 所以层次由描边 + 轻投影给出（见 [kPageCardShadow]）。
+/// 透明显影之后，内容页不再铺整块白卡，层次由描边与细线给出。
 const Color kPageCardColor = Color(0xFFFFFFFF);
 const Color kPageCardBorder = Color(0x1A000000);
 
 /// 深色内容页（P3-6）：比页底亮一档的蓝灰，不用纯黑。
-const Color kPageCardDark = Color(0xFF1B2431);
 const Color kPageCardBorderDark = Color(0x33FFFFFF);
 const Color kPageFieldDark = Color(0xFF141C27);
-
-/// 浅色卡片投影：只够「浮起 1dp」，不制造脏边。
-const List<BoxShadow> kPageCardShadow = <BoxShadow>[
-  BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 2)),
-];
-
-/// 深色卡片投影：靠边框分层，投影只留一点点。
-const List<BoxShadow> kPageCardShadowDark = <BoxShadow>[
-  BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 2)),
-];
 
 /// 当前是否深色主题（P3-6）。
 bool isDarkTheme(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
-/// 内容页卡片底色：浅色白卡 / 深色蓝灰。
-Color pageCardColorOf(BuildContext context) =>
-    isDarkTheme(context) ? kPageCardDark : kPageCardColor;
-
-/// 内容页卡片描边。
+/// 内容页描边。
 Color pageCardBorderOf(BuildContext context) =>
     isDarkTheme(context) ? kPageCardBorderDark : kPageCardBorder;
 
 /// 输入框/胶囊的填充色。
 Color pageFieldColorOf(BuildContext context) =>
     isDarkTheme(context) ? kPageFieldDark : kPageCardColor;
-
-/// 卡片投影。
-List<BoxShadow> pageCardShadowOf(BuildContext context) =>
-    isDarkTheme(context) ? kPageCardShadowDark : kPageCardShadow;
 
 /// E-05：可点区域最小尺寸。
 const double kMinTouchTarget = 48;
@@ -151,6 +131,36 @@ class UiForeground {
   Color get cardStrongColor => artBacked
       ? (onLight ? const Color(0x80FFFFFF) : const Color(0x66000000))
       : (onLight ? const Color(0x1F000000) : const Color(0x2EFFFFFF));
+
+  /// 6% 淡底：透明列表行、逐小时曲线带。
+  Color get rowTint => artBacked
+      ? (onLight ? const Color(0x0FFFFFFF) : const Color(0x0F000000))
+      : (onLight ? const Color(0x0A000000) : const Color(0x0FFFFFFF));
+
+  /// 8% 淡底：需要托住密集数据时使用，仍不加边框。
+  Color get frostColor => artBacked
+      ? (onLight ? const Color(0x14FFFFFF) : const Color(0x14000000))
+      : (onLight ? const Color(0x0D000000) : const Color(0x14FFFFFF));
+
+  /// 写实背景上的文字阴影：不靠底板也能读。
+  List<Shadow> get textShadow => onLight
+      ? const <Shadow>[
+          Shadow(color: Color(0x80FFFFFF), blurRadius: 4, offset: Offset(0, 1)),
+        ]
+      : const <Shadow>[
+          Shadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 1)),
+        ];
+
+  /// 大字号（温度）用的双层柔和阴影。
+  List<Shadow> get strongTextShadow => onLight
+      ? const <Shadow>[
+          Shadow(color: Color(0x99FFFFFF), blurRadius: 8, offset: Offset(0, 2)),
+          Shadow(color: Color(0x4DFFFFFF), blurRadius: 24),
+        ]
+      : const <Shadow>[
+          Shadow(color: Color(0x73000000), blurRadius: 8, offset: Offset(0, 2)),
+          Shadow(color: Color(0x33000000), blurRadius: 24),
+        ];
 
   Color get borderColor => artBacked
       ? (onLight ? const Color(0x59FFFFFF) : const Color(0x24FFFFFF))
