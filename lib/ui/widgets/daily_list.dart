@@ -229,18 +229,26 @@ class _DayRow extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text.rich(
+                            // 与主屏大温度、通知、小组件、分享卡统一：最高在前、最低在后。
                             TextSpan(
                               children: <TextSpan>[
+                                TextSpan(
+                                  text: day.highLabel,
+                                  style: labelStyle,
+                                ),
+                                // 分隔符必须显式给样式，否则回落到 DefaultTextStyle
+                                // （深色主题下是深色），看起来像两个数字断开。
+                                TextSpan(
+                                  text: ' / ',
+                                  style: labelStyle?.copyWith(
+                                    color: foreground.secondary,
+                                  ),
+                                ),
                                 TextSpan(
                                   text: day.lowLabel,
                                   style: labelStyle?.copyWith(
                                     color: foreground.secondary,
                                   ),
-                                ),
-                                const TextSpan(text: ' / '),
-                                TextSpan(
-                                  text: day.highLabel,
-                                  style: labelStyle,
                                 ),
                               ],
                             ),

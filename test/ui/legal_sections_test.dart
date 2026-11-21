@@ -29,7 +29,7 @@ void main() {
     );
 
     expect(
-      find.textContaining('${UiStrings.sourceCurrentPrefix}：${UiStrings.sourceQWeather}'),
+      find.text(UiStrings.sourceCoverage),
       findsOneWidget,
     );
     expect(find.textContaining('QWeather Developers License'), findsOneWidget);

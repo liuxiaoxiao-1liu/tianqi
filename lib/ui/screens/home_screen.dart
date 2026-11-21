@@ -773,10 +773,12 @@ class _AddCityHintBar extends StatelessWidget {
           ),
           TextButton(
             onPressed: onRelocate,
+            style: _barButtonStyle(foreground),
             child: const Text(UiStrings.relocate),
           ),
           TextButton(
             onPressed: onSearch,
+            style: _barButtonStyle(foreground),
             child: const Text(UiStrings.goSearch),
           ),
           IconButton(
@@ -790,6 +792,12 @@ class _AddCityHintBar extends StatelessWidget {
     );
   }
 }
+
+/// 主屏提示条上的文字按钮：颜色跟本页 U-03 选出的前景色走。
+///
+/// 用主题 primary 的话，浅色主题下（深色写实背景）按钮几乎是黑的，直接消失。
+ButtonStyle _barButtonStyle(UiForeground foreground) =>
+    TextButton.styleFrom(foregroundColor: foreground.primary);
 
 /// 定位被拒后的引导条（P2-7）。
 class _PermissionDeniedBar extends StatelessWidget {
@@ -829,6 +837,7 @@ class _PermissionDeniedBar extends StatelessWidget {
           ),
           TextButton(
             onPressed: onOpenSettings,
+            style: _barButtonStyle(foreground),
             child: const Text(UiStrings.openSettings),
           ),
           IconButton(

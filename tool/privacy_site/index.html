@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晴岚天气 隐私政策</title>
+<meta name="robots" content="index,follow">
+<style>
+:root{
+  --bg:#fbfcfe; --surface:#ffffff; --ink:#141a22; --ink-2:#48546a;
+  --line:#e3e8f0; --accent:#2f6fb4;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f1620; --surface:#141c27; --ink:#e9eef6; --ink-2:#9fb0c6;
+          --line:#243040; --accent:#8fbcf0; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:400 17px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,
+       "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+main{max-width:720px; margin:0 auto; padding:48px 20px 72px}
+header{border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:8px}
+.app{margin:0 0 6px; color:var(--accent); font-size:14px; letter-spacing:.08em}
+h1{margin:0 0 10px; font-size:30px; line-height:1.3; letter-spacing:-.01em}
+.meta{margin:0; color:var(--ink-2); font-size:13px}
+h2{margin:40px 0 10px; font-size:18px; line-height:1.5; letter-spacing:-.005em}
+section p{margin:0; color:var(--ink); white-space:pre-wrap}
+footer{
+  margin-top:56px; padding:20px 18px; background:var(--surface);
+  border:1px solid var(--line); border-radius:14px;
+}
+footer p{margin:0 0 6px; font-size:13px; color:var(--ink-2)}
+footer p:last-child{margin-bottom:0}
+
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="app">晴岚天气</p>
+<h1>隐私政策</h1>
+<p class="meta">政策版本 1.1　·　更新日期 2026-11-21　·　生效日期 2026-11-20</p>
+</header>
+<section>
+<h2>一、我们是谁</h2>
+<p>晴岚天气（以下简称「本应用」）是一款本地优先的 Android 天气应用，不提供账号体系。本应用的运营者即应用商店页公示的开发者。</p>
+</section>
+<section>
+<h2>二、我们收集什么</h2>
+<p>本应用不收集：账号、手机号、设备标识（IMEI/OAID/IDFA 等）、通讯录、相册、剪贴板、使用行为与埋点数据。本应用没有广告 SDK、没有统计 SDK、没有推送 SDK。
+本应用只在为完成「查天气」这一必需功能时，处理以下两类信息：
+1. 位置：你在授权后提供的坐标（精确或大致，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION），或你手动搜索/选择的城市；
+2. 你主动设置的内容：单位、刷新间隔、数据预算、城市列表等偏好。</p>
+</section>
+<section>
+<h2>三、位置信息怎么用</h2>
+<p>位置只用于向数据源请求你所在位置的天气。坐标会随天气缓存保存在本机（离线展示与缓存键需要），并另存一条「上次位置」最长 48 小时，便于下次快速恢复；两者都只存在本机应用私有目录。
+不授权定位也能使用：手动搜索城市即可，本应用不会申请任何定位权限。
+加速度计只在「写实场景背景」开启时用于视差，读数不落盘、不出设备；关闭该背景后停止读取。</p>
+</section>
+<section>
+<h2>四、数据存在哪里</h2>
+<p>全部数据存在本机应用私有目录（SharedPreferences），其他应用无法读取。本应用不上传、不同步、不备份你的数据到云端：系统级自动备份与设备间迁移已通过 android:allowBackup="false" 与备份排除规则关闭。
+桌面小组件读取同一份本机数据，只显示城市、温度与天气文案，不含坐标；小组件本身不联网、不启动后台服务。
+若某个构建启用了「API 转发层」（用于避免把接口密钥放进安装包），天气请求会先到转发层再到和风；转发层只转发请求、按 IP 限频，不记录查询内容、不用于追踪。</p>
+</section>
+<section>
+<h2>五、保留多久</h2>
+<p>天气缓存按分区 TTL 失效，并按 LRU 只保留最近若干个城市；「上次位置」最长保留 48 小时；
+设置项与城市列表一直保留到你删除或卸载本应用；
+删除某个城市时，该城市的缓存数据同时删除。</p>
+</section>
+<section>
+<h2>六、如何删除</h2>
+<p>1. 删除单个城市：城市列表 → 左滑删除，该城市缓存随即移除；
+2. 清空全部数据：系统设置 → 应用 → 晴岚天气 → 存储 → 清除数据；
+3. 卸载本应用即删除全部本地数据。以上操作都不可撤销，本应用不保留任何副本。</p>
+</section>
+<section>
+<h2>七、第三方服务</h2>
+<p>天气、空气质量、预警、分钟级降水与城市搜索由和风天气（QWeather）提供。为完成查询，本应用会把「你当前查询的位置坐标或城市名」发送给和风天气的接口；这是提供天气服务所必需的，除此之外不发送任何其他信息。
+和风天气的数据处理规则见其官网（https://www.qweather.com/）。本应用未接入任何其他第三方服务。</p>
+</section>
+<section>
+<h2>八、权限说明</h2>
+<p>网络（INTERNET）：请求天气数据所必需。
+位置（ACCESS_COARSE_LOCATION 必选、ACCESS_FINE_LOCATION 可选）：可在系统弹窗里选「大致」或「精确」，也可随时在系统设置中撤回，撤回后仍可手动选城市。精确位置只用于把当前城市精确到区县，不用于追踪或上报。
+本应用不申请后台位置、读写存储、相机、麦克风、通讯录等权限。
+「分享天气卡片」由你主动触发：卡片只含城市、温度与天气，不含坐标；图片交给系统分享面板，本应用不上传。
+通知权限（Android 13+）：只有你打开「每日天气通知」时才会申请；通知内容在本机构造，不经过任何推送服务。</p>
+</section>
+<section>
+<h2>九、未成年人</h2>
+<p>本应用不面向未满 14 周岁的儿童单独提供服务，也不收集任何可识别个人身份的信息。若监护人认为存在相关问题，可通过下方方式联系我们。</p>
+</section>
+<section>
+<h2>十、政策更新与联系我们</h2>
+<p>政策更新时会在应用内更新「更新日期」与版本号，重大变更会在下次启动时重新征求同意。
+隐私问题、数据删除请求与投诉，请通过应用商店页公示的联系方式联系我们。</p>
+</section>
+<footer>
+<p>应用名称：晴岚天气（Android，包名 com.qinglan.weather）</p>
+<p>联系方式：应用商店（华为 / 小米 / OPPO / vivo / 应用宝）页面公示的开发者联系方式</p>
+<p>本页内容与应用内「隐私政策」页一致，如有出入以应用内版本为准。</p>
+</footer>
+</main>
+</body>
+</html>

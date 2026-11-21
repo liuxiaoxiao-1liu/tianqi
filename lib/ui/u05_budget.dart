@@ -74,6 +74,12 @@ const double kSceneBandScrimForWhite = 0.22;
 const double kSceneBandHeightDp = 156;
 const double kSceneSheetTopDp = 118;
 
+/// 二级页底部渐变高度（dp）：列表滚到底时托住最后几行文字。
+const double kSceneBottomScrimDp = 160;
+
+/// 二级页雾面上沿的过渡高度（dp）：只柔化「标题带 → 内容」这一道边。
+const double kSceneVeilFadeDp = 72;
+
 /// 重力感应视差：静止噪声阈值，低于它不触发重绘。
 const double kSceneTiltEpsilon = 0.0015;
 

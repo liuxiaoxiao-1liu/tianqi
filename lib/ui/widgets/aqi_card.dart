@@ -156,6 +156,9 @@ class _AqiCardState extends State<AqiCard> {
                 TextButton(
                   onPressed: () => setState(() => _expanded = !_expanded),
                   style: TextButton.styleFrom(
+                    // 卡片压在写实背景上：用本页 U-03 选出的前景色，
+                    // 而不是主题 primary（浅色主题下它会在深色场景里消失）。
+                    foregroundColor: foreground.primary,
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(
                       horizontal: UiSpacing.sm,

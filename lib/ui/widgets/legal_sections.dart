@@ -33,12 +33,10 @@ class DataSourceSection extends ConsumerWidget {
           ),
           const SizedBox(height: UiSpacing.sm),
         ],
-        Text(
-          '${UiStrings.sourceCurrentPrefix}：${UiStrings.sourceQWeather}（天气 · 空气质量 · 预警 · 分钟级 · 城市搜索）',
-          style: theme.textTheme.bodyMedium,
-        ),
-        const SizedBox(height: UiSpacing.xs),
+        // 和风要求的署名原样保留（license 原文），上面不再另起一行重复数据源名称。
         Text(QWeatherConfig.attribution, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: UiSpacing.xs),
+        Text(UiStrings.sourceCoverage, style: theme.textTheme.bodyMedium),
         const SizedBox(height: UiSpacing.xs),
         _CopyableLink(
           label: UiStrings.sourceQWeather,

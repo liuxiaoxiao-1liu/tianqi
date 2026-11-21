@@ -89,19 +89,24 @@ class _CityCardState extends ConsumerState<CityCard> {
     ].join('，');
 
     return Container(
-      decoration: BoxDecoration(
-        color: widget.isSelected
-            ? scheme.primary.withValues(alpha: 0.08)
-            : Colors.transparent,
-        border: Border(
-          left: widget.isSelected
-              ? BorderSide(color: scheme.primary, width: 2)
-              : BorderSide.none,
-          bottom: BorderSide(
-            color: pageCardBorderOf(context).withValues(alpha: 0.7),
-          ),
-        ),
-      ),
+      // 选中态用圆角描边卡（与设置页胶囊、气泡同一种圆角语言）；
+      // 未选中只留一条细分隔线，保持列表安静。
+      clipBehavior: Clip.antiAlias,
+      decoration: widget.isSelected
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(UiRadius.md),
+              color: scheme.primary.withValues(alpha: 0.10),
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.45),
+              ),
+            )
+          : BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: pageCardBorderOf(context).withValues(alpha: 0.7),
+                ),
+              ),
+            ),
       child: Row(
         children: <Widget>[
           Expanded(

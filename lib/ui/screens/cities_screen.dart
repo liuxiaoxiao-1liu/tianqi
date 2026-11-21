@@ -203,6 +203,7 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
                   : UiStrings.groupEmpty,
               filter: filter,
               theme: theme,
+              onAddCity: _openSearch,
             ),
             itemBuilder: (BuildContext context, int index) {
               final record = visible[index];
@@ -237,6 +238,13 @@ class _CityListBodyState extends ConsumerState<_CityListBody> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 空列表里的「添加城市」：与右上角图标走同一个入口。
+  void _openSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SearchScreen()),
     );
   }
 
@@ -614,12 +622,14 @@ class _ListFooter extends StatelessWidget {
     required this.emptyText,
     required this.filter,
     required this.theme,
+    required this.onAddCity,
   });
 
   final bool hasMovable;
   final String emptyText;
   final _CityFilter filter;
   final ThemeData theme;
+  final VoidCallback onAddCity;
 
   @override
   Widget build(BuildContext context) {
@@ -628,9 +638,9 @@ class _ListFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (!hasMovable)
+          if (!hasMovable) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: UiSpacing.lg),
+              padding: const EdgeInsets.only(top: UiSpacing.lg),
               child: Text(
                 filter == _CityFilter.all ? UiStrings.noOtherCities : emptyText,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -638,12 +648,31 @@ class _ListFooter extends StatelessWidget {
                 ),
               ),
             ),
-          Text(
-            UiStrings.reorderHint,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            // 空列表不能是死路：这里直接给一个添加城市入口，不必再找右上角的图标。
+            if (filter == _CityFilter.all)
+              Padding(
+                padding: const EdgeInsets.only(top: UiSpacing.sm),
+                child: TextButton.icon(
+                  onPressed: onAddCity,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text(UiStrings.addCity),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UiSpacing.sm,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          // 只有一个城市时没有可拖动的行，「长按拖动排序」是无用的提示。
+          if (hasMovable && filter == _CityFilter.all)
+            Text(
+              UiStrings.reorderHint,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
         ],
       ),
     );

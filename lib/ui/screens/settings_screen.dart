@@ -109,7 +109,10 @@ class SettingsScreen extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(UiStrings.reduceMotion),
                 value: settings.reduceMotion,
-                activeThumbColor: theme.colorScheme.primary,
+                // M3 默认拇指是 onPrimary；这里原本覆盖成 primary，拇指与轨道同色相，
+                // 「已开启」反而比「关闭」更糊。显式给轨道与拇指一对高对比色。
+                activeTrackColor: theme.colorScheme.primary,
+                activeThumbColor: theme.colorScheme.onPrimary,
                 onChanged: notifier.setReduceMotion,
               ),
               SwitchListTile(
@@ -117,7 +120,10 @@ class SettingsScreen extends ConsumerWidget {
                 title: const Text(UiStrings.sceneBackground),
                 subtitle: const Text(UiStrings.sceneBackgroundHint),
                 value: settings.sceneBackground,
-                activeThumbColor: theme.colorScheme.primary,
+                // M3 默认拇指是 onPrimary；这里原本覆盖成 primary，拇指与轨道同色相，
+                // 「已开启」反而比「关闭」更糊。显式给轨道与拇指一对高对比色。
+                activeTrackColor: theme.colorScheme.primary,
+                activeThumbColor: theme.colorScheme.onPrimary,
                 onChanged: notifier.setSceneBackground,
               ),
             ],
@@ -130,7 +136,10 @@ class SettingsScreen extends ConsumerWidget {
                 title: const Text(UiStrings.dailyNotification),
                 subtitle: const Text(UiStrings.dailyNotificationHint),
                 value: notification.enabled,
-                activeThumbColor: theme.colorScheme.primary,
+                // M3 默认拇指是 onPrimary；这里原本覆盖成 primary，拇指与轨道同色相，
+                // 「已开启」反而比「关闭」更糊。显式给轨道与拇指一对高对比色。
+                activeTrackColor: theme.colorScheme.primary,
+                activeThumbColor: theme.colorScheme.onPrimary,
                 // 本地设置读完之前禁用开关，避免用默认值覆盖已保存的开启状态。
                 onChanged: !notification.isLoaded
                     ? null

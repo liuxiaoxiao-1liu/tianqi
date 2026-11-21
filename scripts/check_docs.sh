@@ -117,6 +117,24 @@ else
   bad "docs/06 的测试文件数不是 $actual_files（改了测试就同步文档）"
 fi
 
+pol_ver=$(grep -oE "kPrivacyPolicyVersion = .[0-9.]+" lib/domain/models/legal_consent.dart | grep -oE "[0-9.]+")
+clauses=$(grep -c "PrivacyClause(" lib/ui/privacy_policy.dart)
+echo "== 7. 隐私政策公开页（P0-3） =="
+# 公开页由 lib/ui/privacy_policy.dart 生成：内容和版本必须与应用内正文一致。
+pol_ver=$(grep -oE "kPrivacyPolicyVersion = '[0-9.]+'" lib/domain/models/legal_consent.dart | grep -oE "[0-9.]+")
+clauses=$(grep -c "^  PrivacyClause(" lib/ui/privacy_policy.dart)
+tmp_page=$(mktemp)
+if dart run tool/gen_privacy_site.dart "$tmp_page" >/dev/null 2>&1; then
+  if diff -q "$tmp_page" tool/privacy_site/index.html >/dev/null 2>&1; then
+    ok "公开页与正文一致（$clauses 节，版本 $pol_ver）"
+  else
+    bad "tool/privacy_site/index.html 已过期，重新跑 dart run tool/gen_privacy_site.dart"
+  fi
+else
+  bad "生成隐私政策页失败（dart run tool/gen_privacy_site.dart）"
+fi
+rm -f "$tmp_page"
+
 echo
 echo "通过 $pass 项，失败 $fail 项。"
 if ((fail > 0)); then

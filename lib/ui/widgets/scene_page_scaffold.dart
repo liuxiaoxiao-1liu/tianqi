@@ -91,14 +91,15 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
     final scrimColor = ink.darkInk ? Colors.white : Colors.black;
 
     // 内容层浓度：浅色页用浅雾面，深色页用深雾面；阅读页更浓。
-    final double baseAlpha = switch (widget.surface) {
-      ScenePageSurface.clear => 0.45,
-      ScenePageSurface.veil => 0.72,
-      ScenePageSurface.paper => 0.86,
+    // 浅色主题的浓度不能太低：白雾面压不住明亮的天空，主题蓝按钮文字会掉到 1.8:1。
+    // 真机实测：浅色 0.86 时该文字对背景约 4.6:1（达标），照片仍以 14% 透出来做质感；
+    // 深色主题白字本身就够，不需要这么浓，0.72 保留场景的可见度。
+    final bool dark = theme.brightness == Brightness.dark;
+    final double veilAlpha = switch (widget.surface) {
+      ScenePageSurface.clear => dark ? 0.62 : 0.70,
+      ScenePageSurface.veil => dark ? 0.72 : 0.86,
+      ScenePageSurface.paper => dark ? 0.86 : 0.92,
     };
-    final double veilAlpha = theme.brightness == Brightness.dark
-        ? (baseAlpha < 0.62 ? 0.62 : baseAlpha)
-        : baseAlpha;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -165,13 +166,59 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
                 ),
               ),
             ),
-            // 渐变雾面：从内容顶部开始，0 → 目标浓度，背景仍然透出来。
+            // 雾面：从内容顶部开始按恒定浓度铺满，背景仍然透出来（上沿另有过渡层）。
             Positioned(
               top: sheetTop,
               left: 0,
               right: 0,
               bottom: 0,
               child: IgnorePointer(child: _PageVeil(alpha: veilAlpha)),
+            ),
+            // 雾面上沿的柔和过渡：单独一层，只盖在「标题带 → 内容」的交界，
+            // 内容区本身浓度恒定，对比度才可预测（见上面的浓度注释）。
+            Positioned(
+              top: sheetTop - kSceneVeilFadeDp,
+              left: 0,
+              right: 0,
+              height: kSceneVeilFadeDp,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        theme.scaffoldBackgroundColor.withValues(alpha: 0),
+                        theme.scaffoldBackgroundColor.withValues(
+                          alpha: veilAlpha,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // 页底再压一层很淡的渐变：列表滚到底时，最后几行落在城市灯光/亮云上，
+            // 只靠雾面读不清。与主屏的底部渐变同一强度（0.18 封顶）。
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: kSceneBottomScrimDp,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        scrimColor.withValues(alpha: 0),
+                        scrimColor.withValues(alpha: 0.18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
             // 内容：直接落在雾面上，不再套一层白色面板。
             Positioned(
@@ -245,7 +292,7 @@ class _ScenePageScaffoldState extends ConsumerState<ScenePageScaffold> {
   }
 }
 
-/// 渐变雾面：顶部完全透明，约 16% 处达到目标浓度，向下保持一致。
+/// 雾面：浓度恒定（上沿的过渡由调用处的渐变层负责），保证对比度可预测。
 class _PageVeil extends StatelessWidget {
   const _PageVeil({required this.alpha});
 
@@ -253,19 +300,10 @@ class _PageVeil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).scaffoldBackgroundColor;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            color.withValues(alpha: 0),
-            color.withValues(alpha: alpha),
-          ],
-          stops: const <double>[0, 0.16],
-        ),
-      ),
+    return ColoredBox(
+      color: Theme.of(
+        context,
+      ).scaffoldBackgroundColor.withValues(alpha: alpha),
       child: const SizedBox.expand(),
     );
   }

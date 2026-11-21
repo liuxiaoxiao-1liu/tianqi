@@ -84,6 +84,9 @@ class _MetricsGridState extends State<MetricsGrid> {
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(
                     onPressed: () => setState(() => _expanded = !_expanded),
+                    style: TextButton.styleFrom(
+                      foregroundColor: widget.foreground.primary,
+                    ),
                     child: Text(
                       _expanded
                           ? UiStrings.fewerMetrics

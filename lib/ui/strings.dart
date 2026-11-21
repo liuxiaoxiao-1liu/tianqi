@@ -1,5 +1,7 @@
 // UI 文案集中处（D5）：页面里不要散落魔法字符串。
 // W-03 已提供天气 labelKey，但 ViewData 直接给中文，这里只收「界面自己的文案」。
+import '../domain/models/legal_consent.dart';
+
 abstract final class UiStrings {
   // 通用
   static const String appTitle = '晴岚天气';
@@ -155,7 +157,10 @@ abstract final class UiStrings {
 
   // 数据来源 / 合规（§5.3）
   static const String dataSourceSection = '数据来源';
-  static const String sourceCurrentPrefix = '当前数据源';
+  /// 紧随署名的覆盖面说明：署名行已经点过数据源名字，这里不再重复一遍。
+  /// 手动分成两行：中文单行折行时会把「城市搜索」拆成「城市搜/索」，留一个孤字。
+  static const String sourceCoverage =
+      '覆盖：天气 · 空气质量 · 预警\n分钟级降水 · 城市搜索';
   static const String sourceQWeather = '和风天气 QWeather';
   static const String sourceNote =
       '天气数据与城市搜索均来自和风天气，按《注明来源》条款署名；预警信息为官方发布内容的转发。';
@@ -199,9 +204,9 @@ abstract final class UiStrings {
 
   // 隐私政策页（P0-3）
   static const String privacyPolicyTitle = '隐私政策';
-  static const String privacyPolicyUpdated = '更新日期：2026-11-21';
-  static const String privacyPolicyEffective = '生效日期：2026-11-20';
-  static const String privacyPolicyVersion = '政策版本：1.1';
+  static const String privacyPolicyUpdated = '更新日期：$kPrivacyPolicyUpdatedAt';
+  static const String privacyPolicyEffective = '生效日期：$kPrivacyPolicyEffectiveAt';
+  static const String privacyPolicyVersion = '政策版本：$kPrivacyPolicyVersion';
 
   static const String consentRevoke = '撤回隐私同意';
   static const String consentRevokeHint = '撤回后下次启动会重新征求同意；不会删除已有的本地缓存。';
