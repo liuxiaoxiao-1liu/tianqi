@@ -49,6 +49,10 @@ app.*.map.json
 
 # 和风天气密钥（本地私有，绝不入库）
 tool/qweather.env
+# 转发层本地密钥与依赖（P0-7）：.dev.vars 里是明文 Key，绝不能入库
+tool/proxy/.dev.vars
+tool/proxy/node_modules/
+tool/proxy/.wrangler/
 
 # 设计素材：母版（design/source，进仓库，可复现 assets/）
 # 带水印的 AI 原始导出只作本地留档，不入库（4 张 PNG ≈ 14MB）
