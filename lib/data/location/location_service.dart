@@ -77,7 +77,7 @@ const Location kDefaultCity = Location(
 ///
 /// ```
 /// 1. 权限 granted → 5s 超时定位（low 精度 + 最近已知位置兜底），
-///    精度 <= 5000m 才接受（粗定位常见 2000m，见 `l01_fix_quality.dart`）
+///    只排除 (0,0) 与非法经纬度，**不按精度丢弃**（见 `l01_fix_quality.dart`）
 /// 2. → 上次成功定位坐标（> 48h 跳过本层）
 /// 3. → 上次查看的城市
 /// 4. → 默认城市（上海）

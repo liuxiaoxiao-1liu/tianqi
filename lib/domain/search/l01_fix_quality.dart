@@ -1,36 +1,24 @@
-/// L-01：定位结果的接受规则（纯函数，便于单测）。
+/// L-01：定位结果的可用性判定（纯函数，便于单测）。
 ///
 /// 隐私设计只申请**粗略定位**（`ACCESS_COARSE_LOCATION`，见 §5.3）。Android 12+
 /// 对只授粗略定位的 App 会把坐标按 ~2km 栅格模糊，系统回报的 accuracy 常见
 /// **2000m**（2026-11-20 真机实测：`lastKnown hAcc=2000`）。
 ///
-/// 原先的「精度 <= 1000m 才接受」在这套权限模型下**必然拒绝自己的定位结果**，
-/// 于是每次启动都会掉到默认城市（上海）——这是「开局锁不到地点」的直接原因。
-///
-/// 天气按城市/区县取值，1–5km 的误差对结果没有实质影响，因此门限放宽到
-/// [kMaxFixAccuracyM]；真正的城市名由坐标反查（L-02）决定，不依赖精度。
+/// **不按精度丢弃**（2026-11-21 决策）：天气按城市/区县取值，粗定位完全够用；
+/// 而精度门限只会把真实定位判死——这正是「开局锁不到地点」的根因。所以这里只保留
+/// 两条硬边界：模拟器的 `(0,0)` 哨兵、非法经纬度。
 library;
 
-/// 可接受的最大定位精度（米）。
+/// 这个定位结果是否可用。
 ///
-/// 5km ≈ 一个区县的尺度：和风按坐标返回的是区县级天气，再准也没有更多信息量。
-const double kMaxFixAccuracyM = 5000;
-
-/// 是否接受这个定位结果。
+/// 只判两件事：
+/// - `(0,0)` 哨兵（模拟器/错误数据）→ 不可用；
+/// - 经纬度非法（越界、NaN）→ 不可用。
 ///
-/// - `(0,0)` 哨兵（模拟器假定位）与非法经纬度 → 拒绝；
-/// - accuracy 为 NaN / 无穷 → 拒绝（数据不可用）；
-/// - accuracy 为 0 视为「未知精度」（部分网络定位会这么报）→ 接受；
-/// - 其余按 [kMaxFixAccuracyM] 判定。
-bool acceptFix({
-  required double accuracyM,
-  required bool isNullIsland,
-  required bool isValid,
-}) {
-  if (isNullIsland || !isValid) return false;
-  if (accuracyM.isNaN || accuracyM.isInfinite) return false;
-  return accuracyM <= kMaxFixAccuracyM;
-}
+/// 精度（accuracy）**不参与判定**：粗定位 2000m、甚至几公里的偏差都接受，
+/// 城市名由坐标反查（L-02）决定，天气也只到区县粒度。
+bool isUsableFix({required bool isNullIsland, required bool isValid}) =>
+    !isNullIsland && isValid;
 
 /// 重新定位失败时给用户看的话术（state 层直接塞进 `lastMessage`，UI 弹 SnackBar）。
 ///
