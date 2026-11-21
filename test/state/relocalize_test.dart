@@ -134,6 +134,33 @@ void main() {
   });
 
   group('启动时自动重定位', () {
+    test('老数据里只剩默认兜底城市（上海）→ 升级后启动自动纠正到当前位置', () async {
+      final store = MemoryKeyValueStore();
+      final source = FakePositionSource(position: kHangzhou);
+      // 模拟旧版本留下的「默认城市 上海」一条（当前城市就是它）。
+      await store.setString(
+        'cities',
+        '[{"location":{"id":"geo:31.2304,121.4737","name":"上海",'
+        '"lat":31.2304,"lon":121.4737,"tz":"Asia/Shanghai","admin1":"上海",'
+        '"country":"中国","countryCode":"CN","isCurrentLocation":false,'
+        '"nameSource":"manual"},"order":0}]',
+      );
+      await store.setString('cities:current', kDefaultCity.id);
+
+      final env = makeContainer(store: store, source: source);
+      addTearDown(env.container.dispose);
+      await initState(env.container);
+      await settle(env.container);
+
+      final state = env.container.read(cityListProvider);
+      expect(state.records, hasLength(1));
+      expect(
+        state.cities.single.isCurrentLocation,
+        isTrue,
+        reason: '只剩默认兜底城市时，启动应自动重定位（老用户不该永远卡在上海）',
+      );
+    });
+
     test('当前城市是定位城市 → 下次启动会后台更新到新位置', () async {
       final store = MemoryKeyValueStore();
       final source = FakePositionSource(position: kHangzhou);

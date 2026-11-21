@@ -124,10 +124,15 @@ class CityNotifier extends Notifier<CityListState> {
         currentId: currentId ?? persisted.first.location.id,
         isInitialized: true,
       );
-      // 「开局锁定」修正：当前城市是定位城市时，后台再定位一次——
-      // 用户换城市/移动后不用手动点，也不会把「当前位置」越用越旧。
-      // 仅在 isCurrentLocation 时自动跑：用户手动选的城市不被动改。
-      if (state.current?.isCurrentLocation ?? false) {
+      // 「开局锁定」修正：下面两种情况启动时后台再定位一次——
+      // 1) 当前城市本身是「定位城市」：用户换城市/移动后不用手动点；
+      // 2) 列表里只有那条**默认兜底城市**（上海）：说明上次定位失败留下了兜底值，
+      //    升级到修复版后应自动纠正（否则老用户会一直卡在「上海」）。
+      // 用户手动选中过的其它城市不会被改：只在上面两条命中时才跑。
+      final current = state.current;
+      final onlyDefaultFallback =
+          state.records.length == 1 && current?.id == kDefaultCity.id;
+      if ((current?.isCurrentLocation ?? false) || onlyDefaultFallback) {
         unawaited(relocalize());
       }
       return;

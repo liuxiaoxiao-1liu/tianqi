@@ -7,6 +7,7 @@ import '../material.dart';
 import '../gestures/u09_thresholds.dart';
 import '../layout/u06_text_scale.dart';
 import '../layout/u10_responsive.dart';
+import '../layout/u11_header_fit.dart';
 import '../motion/u04_transition.dart';
 import '../navigation/app_route_observer.dart';
 import '../scene/art_book.dart';
@@ -626,10 +627,13 @@ class _HomeHeader extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: UiSpacing.sm),
-                          ExcludeSemantics(
-                            child: _LivePill(foreground: foreground),
-                          ),
+                          // U-11：长城市名时先隐藏 LIVE 胶囊，否则名字会被挤成「福建…」。
+                          if (shouldShowLivePill(cityName)) ...<Widget>[
+                            const SizedBox(width: UiSpacing.sm),
+                            ExcludeSemantics(
+                              child: _LivePill(foreground: foreground),
+                            ),
+                          ],
                           Icon(
                             Icons.chevron_right,
                             size: 18,
