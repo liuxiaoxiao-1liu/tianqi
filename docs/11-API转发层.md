@@ -91,5 +91,59 @@ npx wrangler secret put QWEATHER_KEY
 
 - **额度仍在免费池**：转发层只防盗用，不增加额度。商用前需升级和风套餐（P0-9 的一部分）。
 - **KV 限频不是强一致**：极端并发会多放行几次，对「防白嫖」够用；要精确配额可换 Durable Objects。
-- **自有服务器方案**：若不想用 Cloudflare，同一份 `worker.js` 的转发+白名单逻辑可平移到
-  任意 Node/VPS（换成 `node:http` + 反向代理即可），App 侧只认 `QWEATHER_PROXY`。
+- **自有服务器方案**：见下节 `node-server.js`，App 侧只认 `QWEATHER_PROXY`，换宿主机不用改客户端。
+
+---
+
+## 国内可达性：`*.workers.dev` 直连不通（2026-11-24 实测）
+
+Worker 已按上面的步骤部署成功（`wrangler deploy` 返回
+`https://qinglan-weather.qinglan-weather.workers.dev`，Version ID `b8e079d5`），
+但**从国内网络打不开**：
+
+```bash
+$ curl -s -o /dev/null -w '%{http_code}\n' https://qinglan-weather.qinglan-weather.workers.dev/weather/v1/current/24.49/118.14
+000                      # 超时
+
+$ getent hosts qinglan-weather.qinglan-weather.workers.dev
+2001::9df0:d08           # 假地址（2001::/32 是 Teredo 段，典型的 DNS 污染特征）
+
+$ curl -sv --resolve qinglan-weather.qinglan-weather.workers.dev:443:104.16.0.1 https://...
+* TLS handshake, Client hello (1):
+* OpenSSL SSL_connect: 连接被对方重置        # 换成正确的 Cloudflare IP 也照样在握手中被重置
+```
+
+绕开 DNS（直接用 Cloudflare 的 anycast IP）仍然在 TLS ClientHello 就被重置，
+说明拦的是 **SNI 里的 `workers.dev`**，不是解析问题。国内用户（没有代理的绝大多数人）
+装了这个包只会看到「数据源不可达」。
+
+**结论：转发层必须落在一个国内可直连的域名上。** 两条路：
+
+| 方案 | 需要什么 | 打通时间 | 说明 |
+|---|---|---|---|
+| A. 自有域名绑到 Worker | 一个域名（¥10–40/年），加到 Cloudflare | 10 分钟 | Worker 代码不用改，`Domains & Routes` 加一条自定义域名即可；新域名通常不触发 SNI 拦截 |
+| B. 自建服务器 / 云函数 | 一台境内轻量服务器（或腾讯云 SCF、阿里云 FC） | 30–60 分钟 | 跑下面的 `node-server.js`；境内机房天然可达，也正好是 **ICP 备案**要求的那台机器 |
+
+两条路都需要一个域名，而**域名 + 境内服务器本来就是备案（P0-9）的必要条件**，
+所以建议把「天气转发」和「隐私政策页（P0-3）」都挂到同一个域名下，一次做完。
+
+## 自建版：`node-server.js`
+
+和 `worker.js` 同一份逻辑（白名单 + 按 IP 限频 + 60s 缓存响应头），不依赖 Cloudflare：
+
+```bash
+QWEATHER_HOST=abcxyz.qweatherapi.com \
+QWEATHER_KEY=你的KEY \
+PORT=8787 \
+node tool/proxy/node-server.js
+```
+
+线上用 systemd / pm2 常驻，前面套 Caddy 或 Nginx 出 HTTPS（App 只认 `https://`，
+release 包里明文 http 会被 Android 的 cleartext 策略拦掉）。
+
+本地自测（2026-11-24 实测通过：200 + `X-Proxy` 头 + 真实和风 JSON、白名单外 404、POST 405）：
+
+```bash
+curl -i "http://127.0.0.1:8787/weather/v1/current/24.49/118.14"
+curl -i "http://127.0.0.1:8787/geo/v2/city/lookup?location=湖里"
+```
