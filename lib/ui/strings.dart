@@ -107,7 +107,7 @@ abstract final class UiStrings {
   static const String searchTitle = '搜索城市';
   static const String searchEmptyHint = '没有找到，试试其他写法';
   static const String searchPullRetry = '下拉可重试';
-  static const String searchPlaceholder = '输入中文或拼音，例如「杭州」';
+  static const String searchPlaceholder = '输入城市名或拼音全拼';
   static const String searchPopulationPrefix = '常住人口约';
   static const String searchAlreadyAdded = '已在列表中';
   static const String nearbyTitle = '附近城市';

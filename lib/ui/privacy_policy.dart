@@ -23,7 +23,7 @@ const List<PrivacyClause> kPrivacyPolicy = <PrivacyClause>[
         '本应用只在为完成「查天气」这一必需功能时，处理以下两类信息：\n'
         '1. 位置：你在授权后提供的坐标（精确或大致，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION），'
         '或你手动搜索/选择的城市；\n'
-        '2. 你主动设置的内容：单位、刷新间隔、数据预算、城市列表等偏好。',
+        '2. 你主动设置的内容：单位、刷新间隔、城市列表等偏好。',
   ),
   PrivacyClause(
     '三、位置信息怎么用',
