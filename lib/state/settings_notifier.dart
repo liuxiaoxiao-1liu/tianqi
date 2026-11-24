@@ -55,12 +55,20 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> toggleChangeKind(
     WeatherChangeKind kind, {
     required bool enabled,
+  }) => setChangeKinds(<WeatherChangeKind>[kind], enabled: enabled);
+
+  /// 一组类型一次性开/关（UI 的「降雨」「温度变化」分组开关用）。
+  ///
+  /// 比逐个调 [toggleChangeKind] 好：设置只写一次盘，开关也不会因为中间态闪一下。
+  Future<void> setChangeKinds(
+    Iterable<WeatherChangeKind> kinds, {
+    required bool enabled,
   }) {
     final next = Set<WeatherChangeKind>.of(state.disabledChangeKinds);
     if (enabled) {
-      next.remove(kind);
+      next.removeAll(kinds);
     } else {
-      next.add(kind);
+      next.addAll(kinds);
     }
     return update(state.copyWith(disabledChangeKinds: next));
   }

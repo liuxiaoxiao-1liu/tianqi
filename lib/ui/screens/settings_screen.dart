@@ -5,8 +5,10 @@ import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../core/units.dart';
+import '../../domain/policy/s02_weather_change.dart';
 import '../../state/notification_notifier.dart';
 import '../../state/providers.dart';
+import '../../state/settings_notifier.dart';
 import 'about_screen.dart';
 import '../widgets/legal_sections.dart';
 import '../widgets/scene_page_scaffold.dart';
@@ -37,6 +39,58 @@ Future<void> _requestPin(
     ),
   );
 }
+
+/// 设置页「提醒哪些变化」里的一个分组开关。
+///
+/// 一个分组可能对应多个 [WeatherChangeKind]（降雨 = 开始 + 结束，
+/// 温度 = 降温 + 升温）：用户眼里是一件事，判定层要分开。
+class _ChangeKindGroup {
+  const _ChangeKindGroup({required this.label, required this.kinds});
+
+  final String label;
+  final List<WeatherChangeKind> kinds;
+}
+
+/// 6 个可见分组，顺序与需求一致。
+const List<_ChangeKindGroup> _kChangeKindGroups = <_ChangeKindGroup>[
+  _ChangeKindGroup(
+    label: UiStrings.changeKindRain,
+    kinds: <WeatherChangeKind>[
+      WeatherChangeKind.rainStarting,
+      WeatherChangeKind.rainEnding,
+    ],
+  ),
+  _ChangeKindGroup(
+    label: UiStrings.changeKindTemperature,
+    kinds: <WeatherChangeKind>[
+      WeatherChangeKind.temperatureDrop,
+      WeatherChangeKind.temperatureRise,
+    ],
+  ),
+  _ChangeKindGroup(
+    label: UiStrings.changeKindWind,
+    kinds: <WeatherChangeKind>[WeatherChangeKind.strongWind],
+  ),
+  _ChangeKindGroup(
+    label: UiStrings.changeKindVisibility,
+    kinds: <WeatherChangeKind>[WeatherChangeKind.lowVisibility],
+  ),
+  _ChangeKindGroup(
+    label: UiStrings.changeKindAqi,
+    kinds: <WeatherChangeKind>[WeatherChangeKind.airQualityWorse],
+  ),
+  _ChangeKindGroup(
+    label: UiStrings.changeKindAlert,
+    kinds: <WeatherChangeKind>[WeatherChangeKind.officialAlert],
+  ),
+];
+
+/// 把分组内所有类型一次性开/关（一次写盘，见 [SettingsNotifier.setChangeKinds]）。
+Future<void> _setChangeKindGroup(
+  SettingsNotifier notifier,
+  _ChangeKindGroup group,
+  bool enabled,
+) => notifier.setChangeKinds(group.kinds, enabled: enabled);
 
 /// 设置页。
 class SettingsScreen extends ConsumerWidget {
@@ -163,6 +217,76 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           _SettingsSection(
+            title: UiStrings.changeSection,
+            children: <Widget>[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(UiStrings.changeMaster),
+                subtitle: const Text(UiStrings.changeMasterHint),
+                value: settings.changeAlertsEnabled,
+                activeTrackColor: theme.colorScheme.primary,
+                activeThumbColor: theme.colorScheme.onPrimary,
+                onChanged: notifier.setChangeAlertsEnabled,
+              ),
+              const SizedBox(height: UiSpacing.md),
+              // 联动：总开关关闭时，下面的敏感度与分类型都不该可点——
+              // 置灰比「点了没反应」更能说明它们从属于总开关。
+              _ChoiceChips<AlertSensitivity>(
+                label: UiStrings.changeSensitivity,
+                options: const <({String label, AlertSensitivity value})>[
+                  (
+                    label: UiStrings.changeSensitivityConservative,
+                    value: AlertSensitivity.conservative,
+                  ),
+                  (
+                    label: UiStrings.changeSensitivityStandard,
+                    value: AlertSensitivity.standard,
+                  ),
+                  (
+                    label: UiStrings.changeSensitivitySensitive,
+                    value: AlertSensitivity.sensitive,
+                  ),
+                ],
+                selected: settings.alertSensitivity,
+                onSelected: settings.changeAlertsEnabled
+                    ? notifier.setAlertSensitivity
+                    : null,
+              ),
+              const SizedBox(height: UiSpacing.xs),
+              Text(
+                UiStrings.changeSensitivityHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.md),
+              Text(
+                UiStrings.changeKindsTitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.xs),
+              // 8 个突变类型在 UI 上收成 6 个开关：
+              // 降雨（rainStarting+rainEnding）与温度（temperatureDrop+Rise）
+              // 对用户来说是同一件事，拆成四个开关只会让人犹豫该关哪个。
+              for (final entry in _kChangeKindGroups)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(entry.label),
+                  value: !entry.kinds.any(
+                    settings.disabledChangeKinds.contains,
+                  ),
+                  activeTrackColor: theme.colorScheme.primary,
+                  activeThumbColor: theme.colorScheme.onPrimary,
+                  onChanged: settings.changeAlertsEnabled
+                      ? (bool value) =>
+                            _setChangeKindGroup(notifier, entry, value)
+                      : null,
+                ),
+            ],
+          ),
+          _SettingsSection(
             title: UiStrings.widgetSection,
             children: <Widget>[
               Text(
@@ -242,6 +366,9 @@ class _SettingsSection extends StatelessWidget {
 }
 
 /// 一组单选胶囊。
+///
+/// [onSelected] 为 null 表示整组禁用（例如总开关关闭时的敏感度）：
+/// 胶囊会跟着置灰，而不是看起来可点却点不动。
 class _ChoiceChips<T> extends StatelessWidget {
   const _ChoiceChips({
     required this.label,
@@ -253,11 +380,12 @@ class _ChoiceChips<T> extends StatelessWidget {
   final String label;
   final List<({String label, T value})> options;
   final T selected;
-  final ValueChanged<T> onSelected;
+  final ValueChanged<T>? onSelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bool enabled = onSelected != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -296,16 +424,24 @@ class _ChoiceChips<T> extends StatelessWidget {
                       borderRadius: BorderRadius.circular(UiRadius.pill),
                     ),
                     labelStyle: theme.textTheme.labelLarge?.copyWith(
-                      color: isSelected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
+                      // 显式给了 labelStyle，ChoiceChip 的禁用色就不再自动生效，
+                      // 所以禁用时自己压淡到 M3 的 38% 不透明度。
+                      color: !enabled
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
+                          : (isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurface),
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w400,
                     ),
-                    onSelected: (bool picked) {
-                      if (picked) onSelected(option.value);
-                    },
+                    // 禁用时传 null：ChoiceChip 自己会按 disabled 状态降透明度，
+                    // 这里只额外把标签色压淡，避免「看着能点」。
+                    onSelected: enabled
+                        ? (bool picked) {
+                            if (picked) onSelected!(option.value);
+                          }
+                        : null,
                   );
                 },
               ),
@@ -327,9 +463,7 @@ class AboutEntryTile extends StatelessWidget {
       minTileHeight: kMinTouchTarget,
       leading: const Icon(Icons.info_outline),
       title: const Text(UiStrings.aboutEntry),
-      subtitle: const Text(
-        '${UiStrings.version} ${UiStrings.appVersion}',
-      ),
+      subtitle: const Text('${UiStrings.version} ${UiStrings.appVersion}'),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),

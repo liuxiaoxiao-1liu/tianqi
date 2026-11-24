@@ -4,8 +4,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'domain/models/settings.dart';
+import 'domain/policy/s02_weather_change.dart';
 import 'domain/view/view_data.dart';
 import 'domain/widgets/home_widget_data.dart';
+import 'state/change_alert_notifier.dart';
 import 'state/notification_notifier.dart';
 import 'state/providers.dart';
 import 'state/scheduler.dart';
@@ -155,10 +157,44 @@ class _HomeShell extends ConsumerWidget {
             .read(homeWidgetServiceProvider)
             .update(HomeWidgetData.fromView(view)),
       );
+      // S-3：同一次刷新成功后跑突变判定并预排系统闹钟。
+      // 不 await：判定/排程是本地计算 + 平台通道，晚几十毫秒不影响首帧。
+      unawaited(ref.read(changeAlertProvider.notifier).onWeatherUpdated(next));
+    });
+
+    // S-3：设置变化（总开关 / 敏感度 / 分类型）→ 立即按新设置重判一次，
+    // 让用户拨完开关就能看到效果，而不必等下一次天气刷新。
+    ref.listen<AppSettings>(settingsProvider, (
+      AppSettings? previous,
+      AppSettings next,
+    ) {
+      if (previous == null) return;
+      final bool changed =
+          previous.changeAlertsEnabled != next.changeAlertsEnabled ||
+          previous.alertSensitivity != next.alertSensitivity ||
+          !_sameKinds(previous.disabledChangeKinds, next.disabledChangeKinds);
+      if (!changed) return;
+      unawaited(
+        ref
+            .read(changeAlertProvider.notifier)
+            .onWeatherUpdated(ref.read(weatherStateProvider)),
+      );
     });
 
     return const HomeScreen();
   }
+}
+
+/// 两个「被关闭的突变类型」集合是否相同。
+///
+/// `Set` 没有内容相等的运算符（默认是引用比较），而这里的集合每次 copyWith
+/// 都会新建，直接比较恒为 false，会让设置一有风吹草动就重跑判定。
+bool _sameKinds(Set<WeatherChangeKind> a, Set<WeatherChangeKind> b) {
+  if (a.length != b.length) return false;
+  for (final WeatherChangeKind k in a) {
+    if (!b.contains(k)) return false;
+  }
+  return true;
 }
 
 /// 读取本地同意状态的那一瞬间（通常 <1 帧）：给一个安静的启动占位，

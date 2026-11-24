@@ -2,9 +2,12 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../domain/notifications/change_alert_schedule.dart';
+import '../../domain/notifications/change_message.dart';
+import '../../domain/policy/s02_weather_change.dart';
 import 'notification_service.dart';
 
-/// 生产实现：`flutter_local_notifications` 的每日重复通知（P2-2）。
+/// 生产实现：`flutter_local_notifications` 的本地通知（P2-2 每日 + S-3 突变）。
 ///
 /// 方案边界（见 `docs/12-每日通知.md`）：
 /// - 纯本地定时，不连服务端；App 被杀/长期没打开时内容停在最后一次成功刷新的数据；
@@ -12,7 +15,10 @@ import 'notification_service.dart';
 ///   而不是设备时区；
 /// - 不需要精确闹钟权限：用 `AndroidScheduleMode.inexactAllowWhileIdle`，
 ///   系统可能晚几分钟送达，但对「早上看一眼天气」足够，也避免 Android 14 的
-///   精确闹钟豁免审核。
+///   精确闹钟豁免审核。突变提醒沿用同一模式：提前量本身就是分钟级的缓冲，
+///   晚几分钟不影响「带伞 / 添衣」这个动作。
+///
+/// 两段 id 严格隔离：每日 1001（固定，覆盖式）；突变 2001–2099（每类每桶一个）。
 class FlutterLocalNotifier implements NotificationService {
   FlutterLocalNotifier({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -116,8 +122,116 @@ class FlutterLocalNotifier implements NotificationService {
   }
 
   @override
-  Future<void> cancelDaily() =>
-      _plugin.cancel(id: NotificationIds.daily);
+  Future<void> cancelDaily() => _plugin.cancel(id: NotificationIds.daily);
+
+  // ---------------------------------------------------------------------------
+  // S-3 突变提醒
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<void> scheduleChangeAlerts(
+    List<WeatherChange> changes, {
+    required int now,
+    String? tzName,
+  }) async {
+    if (changes.isEmpty) return;
+    // 先算计划：过滤与时刻都在 domain 纯函数里，这里只管执行。
+    final List<ChangeAlertPlan> plans = planChangeAlerts(changes, now: now);
+    if (plans.isEmpty) return;
+
+    await init();
+    final tz.Location location = _resolveLocation(
+      (tzName == null || tzName.isEmpty) ? kFallbackTimeZone : tzName,
+    );
+
+    for (final ChangeAlertPlan plan in plans) {
+      if (plan.mode == ChangeAlertMode.immediate) {
+        await _show(plan.change, id: plan.id);
+        continue;
+      }
+      final tz.TZDateTime at = _toCityTime(plan.atEpoch!, location);
+      // 极少数情况下（时区换算后已被同城时区的「现在」追上）再兜一次底：
+      // 不给系统排一个过去时刻的闹钟。
+      if (!at.isAfter(_toCityTime(now, location))) continue;
+      final ChangeMessage message = changeMessageOf(plan.change);
+      await _plugin.zonedSchedule(
+        id: plan.id,
+        title: message.title,
+        body: message.body,
+        scheduledDate: at,
+        notificationDetails: _changeDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        // 突变是一次性事件：不重复，不加 matchDateTimeComponents。
+      );
+    }
+  }
+
+  @override
+  Future<void> cancelChangeAlerts() async {
+    await init();
+    try {
+      // 只取消自己这一段：每日通知（1001）与别的模块的通知一律不动。
+      final List<PendingNotificationRequest> pending = await _plugin
+          .pendingNotificationRequests();
+      for (final PendingNotificationRequest p in pending) {
+        if (_isChangeAlertId(p.id)) await _plugin.cancel(id: p.id);
+      }
+    } catch (_) {
+      // 部分平台不支持查询待发列表：退化成按段全量取消（不存在的 id 是空操作）。
+      for (
+        int id = NotificationIds.changeAlertBase;
+        id <= NotificationIds.changeAlertMax;
+        id++
+      ) {
+        try {
+          await _plugin.cancel(id: id);
+        } catch (_) {
+          // 单条失败不影响其余：用户关开关的意图优先，残留由下次排程覆盖。
+        }
+      }
+    }
+  }
+
+  @override
+  Future<void> showImmediate(WeatherChange change) async {
+    await init();
+    await _show(change, id: changeAlertId(change));
+  }
+
+  Future<void> _show(WeatherChange change, {required int id}) async {
+    final ChangeMessage message = changeMessageOf(change);
+    await _plugin.show(
+      id: id,
+      title: message.title,
+      body: message.body,
+      notificationDetails: _changeDetails,
+    );
+  }
+
+  static const NotificationDetails _changeDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      NotificationIds.changeAlertChannelId,
+      NotificationIds.changeAlertChannelName,
+      channelDescription: NotificationIds.changeAlertChannelDescription,
+      // 比每日通知重要：这是「马上要发生」的事，值得占一行并出声。
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
+    ),
+  );
+
+  static bool _isChangeAlertId(int id) =>
+      id >= NotificationIds.changeAlertBase && id <= NotificationIds.changeAlertMax;
+
+  /// epoch 秒 → 城市时区的时间。
+  ///
+  /// 先把 epoch 当成 UTC 时刻理解，再换算到目标时区：这样 `atEpoch` 的
+  /// 绝对时刻不变，只是表达成城市本地时间，跨时区/夏令时都正确。
+  tz.TZDateTime _toCityTime(int epochSeconds, tz.Location location) =>
+      tz.TZDateTime.fromMillisecondsSinceEpoch(
+        location,
+        epochSeconds * 1000,
+      );
 
   tz.Location _resolveLocation(String tzName) {
     try {
