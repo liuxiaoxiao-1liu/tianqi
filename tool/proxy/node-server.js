@@ -19,6 +19,8 @@
  * 只透传下列只读端点，其它路径一律 404（避免被当成通用代理白嫖）。
  */
 import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
 
 const ALLOWED_PREFIXES = [
   '/weather/v1/current',
@@ -36,6 +38,10 @@ const PER_MINUTE_LIMIT = Number(process.env.PER_MINUTE_LIMIT ?? 30);
 const HOST = process.env.QWEATHER_HOST;
 const KEY = process.env.QWEATHER_KEY;
 const PORT = Number(process.env.PORT ?? 8787);
+
+/** 可选：给了证书路径就走 HTTPS。release 版 App 禁止明文 HTTP，线上必须开。 */
+const TLS_CERT = process.env.TLS_CERT;
+const TLS_KEY = process.env.TLS_KEY;
 
 if (!HOST || !KEY) {
   console.error('缺少 QWEATHER_HOST / QWEATHER_KEY 环境变量');
@@ -58,7 +64,7 @@ function takeToken(ip) {
   return true;
 }
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405).end('method not allowed');
     return;
@@ -95,8 +101,17 @@ const server = http.createServer(async (req, res) => {
     // 上游不可达时给 App 一个明确的 502，客户端会按「数据源不可达」处理。
     res.writeHead(502).end(`upstream error: ${error?.message ?? error}`);
   }
-});
+};
+
+const useTls = Boolean(TLS_CERT && TLS_KEY);
+const server = useTls
+  ? https.createServer(
+      { cert: fs.readFileSync(TLS_CERT), key: fs.readFileSync(TLS_KEY) },
+      handler,
+    )
+  : http.createServer(handler);
 
 server.listen(PORT, () => {
-  console.log(`proxy listening on :${PORT} → https://${HOST}`);
+  const scheme = useTls ? 'https' : 'http';
+  console.log(`proxy listening on ${scheme}://:${PORT} → https://${HOST}`);
 });

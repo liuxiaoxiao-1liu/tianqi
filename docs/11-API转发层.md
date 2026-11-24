@@ -1,7 +1,8 @@
 # API 转发层（P0-7）：让 API Key 不再进 APK
 
-> 状态（2026-11-16）：**代码与部署模板已就绪**，剩下的是「部署到你的 Cloudflare 账号并改构建参数」。
-> 这一步需要你的账号，无法在仓库内完成。
+> 状态（2026-11-24）：**已部署并验证通过**，生产地址 `https://177.3.89.49:8443`。
+> 自建服务器方案（不走 Cloudflare）：Let's Encrypt 给纯 IP 签证书，160 小时短证书 + systemd
+> 定时续期；443 端口留给服务器上既有的 xray，转发层走 8443，互不影响。
 
 ## 为什么必须做
 
@@ -86,6 +87,50 @@ unzip -p build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
 # 2. 换 Key 不需要发版：改 Worker secret 后立即生效
 npx wrangler secret put QWEATHER_KEY
 ```
+
+## 现行部署（2026-11-24，自建服务器）
+
+服务器 `177.3.89.49`（东京，Ubuntu 24.04）。**443 被既有的 xray 占用（伪装 www.apple.com），
+转发层因此走 8443，两者互不影响。**
+
+| 项 | 值 |
+|---|---|
+| 服务地址 | `https://177.3.89.49:8443` |
+| 证书 | Let's Encrypt IP 证书，SAN=`IP Address:177.3.89.49`，160 小时有效 |
+| 续期 | `certbot-qinglan-renew.timer`，每天 03:17（±10 分钟随机）；续期后 deploy-hook 自动重启服务 |
+| 进程 | `systemctl status qinglan-proxy`（`/opt/qinglan-proxy/node-server.js`，Node 20） |
+| 密钥 | `/opt/qinglan-proxy/.env`（600），**只在服务器上**，APK 内不存在 |
+| 日志 | `journalctl -u qinglan-proxy -f` |
+
+构建（不再传 `QWEATHER_KEY`）：
+
+```bash
+# tool/qweather.env 里已有 QWEATHER_PROXY=https://177.3.89.49:8443
+bash scripts/build_release.sh      # 输出「凭据模式：转发层（APK 不含 API KEY）」
+```
+
+### 已验证（2026-11-24）
+
+```
+APK 全包 414 个文件搜 Key        命中 0 次
+APK 内 libapp.so 搜 Key          命中 0 次
+APK 内含代理地址                  https://177.3.89.49:8443
+外网严格校验证书（ssl_verify=0）  200
+四个业务端点 + geo 搜索           全部 200
+白名单外路径 404 / POST 405       通过
+Dart HttpClient（App 同一条路径） 200 + X-Proxy 头
+证书续期 dry-run                 成功
+```
+
+### 注意
+
+- **IP 证书只有 160 小时有效期**，续期依赖 80 端口做 HTTP-01 验证。**不要关 80 端口**，
+  否则续期失败、7 天后 App 全部连不上。`ufw allow 80/tcp` 必须保留。
+- 证书绑定的是 IP，**换服务器 IP 就要重新签**。
+- `/etc/letsencrypt/renewal-hooks/deploy/blog.sh` 是一个历史遗留钩子（指向已不存在的
+  `/opt/blog/v2-Ghost方案/`），每次续期都会报错但**不影响续期本身**；建议删掉或修好。
+- 想换成域名（更稳、可换 IP）：买域名 → 加 Cloudflare → Worker 或本机 Caddy，
+  客户端只改 `QWEATHER_PROXY` 一个参数，不用改代码。
 
 ## 风险与后续
 
