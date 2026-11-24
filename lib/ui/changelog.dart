@@ -13,6 +13,17 @@ class ChangelogEntry {
 
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
   ChangelogEntry(
+    version: '1.3.0',
+    date: '2026-11-25',
+    items: <String>[
+      '新增天气突变提醒：下雨、雨停、骤降温、明显升温、大风、起雾、空气质量转差时主动通知你',
+      '提醒靠系统闹钟预排，App 关掉也能收到；预报型突变提前 5–30 分钟提醒',
+      '设置页新增「天气提醒」：总开关、敏感度三档（保守/标准/灵敏）、按类型单独开关',
+      '指标网格新增「能见度」；风的数值在阵风明显更大时显示阵风',
+      '修复：打开提醒开关时会先申请通知权限，被拒不再静默失败',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.2.2',
     date: '2026-11-21',
     items: <String>[
