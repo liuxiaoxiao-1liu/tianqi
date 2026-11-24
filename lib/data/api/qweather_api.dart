@@ -13,6 +13,7 @@ import '../../domain/provider/s09_code_map.dart';
 import '../http/json_http_client.dart';
 import '../validate/t03_model_checks.dart';
 import '../validate/t03_validator.dart';
+import 'app_identity.dart';
 
 /// 和风天气 API 客户端（**唯一数据源**：天气 / 空气质量 / 预警 / 分钟级 / GeoAPI）。
 ///
@@ -34,6 +35,7 @@ class QWeatherApi {
     required this.host,
     required this.apiKey,
     this.proxyBase,
+    this.appIdentity = const AppIdentity.empty(),
     JsonHttpClient? http,
   }) : _http =
            http ??
@@ -49,6 +51,11 @@ class QWeatherApi {
 
   /// 转发层基地址（P0-7）。为空时直连和风。
   final String? proxyBase;
+
+  /// 本机包名 + 签名证书 SHA-1，用于和风「Android 应用限制」。
+  ///
+  /// 取不到时为空值，此时不带这两个头（直连照常工作）。
+  final AppIdentity appIdentity;
 
   bool get usesProxy => proxyBase != null && proxyBase!.isNotEmpty;
 
@@ -75,8 +82,15 @@ class QWeatherApi {
   static const int forecastDays = 7;
 
   /// 直连时带 Key；走转发层时不带（Key 只在服务端，反编译 APK 也拿不到）。
-  Map<String, String> get _authHeaders =>
-      usesProxy ? const <String, String>{} : <String, String>{'X-QW-Api-Key': apiKey};
+  ///
+  /// 直连时若拿到了本机身份，额外带 `X-Android-Package-Name` / `X-Android-Cert`，
+  /// 配合和风控制台的「Android 应用限制」把凭据绑定到本 APK 的签名上。
+  Map<String, String> get _authHeaders => usesProxy
+      ? const <String, String>{}
+      : <String, String>{
+          'X-QW-Api-Key': apiKey,
+          ...appIdentity.authHeaders,
+        };
 
   Uri _uri(String path, Map<String, String?> query) {
     final q = <String, String>{};

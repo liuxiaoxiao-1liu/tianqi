@@ -1,5 +1,6 @@
 import '../core/clock.dart';
 import '../core/random.dart';
+import '../data/api/app_identity.dart';
 import '../data/api/qweather_api.dart';
 import '../data/api/qweather_config.dart';
 import '../data/cache/cache_store.dart';
@@ -29,13 +30,21 @@ class ProviderFactory {
   ///
   /// 本项目**只有一个数据源**（和风），未配置时返回 null → provider 统一报
   /// `ErrorKind.configMissing`，UI 提示「数据源未配置」，不再有第二条兜底链路。
-  QWeatherApi? qweatherApi() => QWeatherConfig.isConfigured
+  ///
+  /// [appIdentity] 在 `main()` 启动时异步取一次，用于和风「Android 应用限制」；
+  /// 取不到时为空值，请求头退回只有 API KEY。
+  QWeatherApi? qweatherApi({AppIdentity appIdentity = const AppIdentity.empty()}) =>
+      QWeatherConfig.isConfigured
       ? QWeatherApi(
           host: QWeatherConfig.host,
           apiKey: QWeatherConfig.apiKey,
           proxyBase: QWeatherConfig.usesProxy ? QWeatherConfig.proxyBase : null,
+          appIdentity: appIdentity,
         )
       : null;
+
+  /// 读取本机包名 + 签名证书 SHA-1（和风「Android 应用限制」用）。
+  AppIdentitySource appIdentitySource() => const PlatformAppIdentitySource();
 
   ProviderHealthTracker health() => ProviderHealthTracker();
 

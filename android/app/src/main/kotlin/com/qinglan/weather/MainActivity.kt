@@ -16,6 +16,15 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // P0-7 替代方案：把包名 + 签名 SHA-1 交给 Dart，用于和风「Android 应用限制」。
+        AppIdentityBridge.register(
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                "com.qinglan.weather/app_identity",
+            ),
+            this,
+        )
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             HOME_WIDGET_CHANNEL,

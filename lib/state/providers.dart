@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
 import '../core/random.dart';
+import '../data/api/app_identity.dart';
 import '../data/api/qweather_api.dart';
 import '../data/cache/cache_store.dart';
 import '../data/cache/key_value_store.dart';
@@ -59,9 +60,19 @@ final cacheStoreProvider = Provider<CacheStore>(
       ),
 );
 
+/// 本机安装包身份（包名 + 签名 SHA-1）。
+///
+/// 在 `main()` 里异步解析一次后用 `overrideWithValue` 注入；测试与桌面环境
+/// 保持空值，请求头里就只带 API KEY，行为与加此功能前一致。
+final appIdentityProvider = Provider<AppIdentity>(
+  (ref) => const AppIdentity.empty(),
+);
+
 /// 和风天气客户端（唯一数据源：天气 + 搜索；未配置时为 null）。
 final qweatherApiProvider = Provider<QWeatherApi?>(
-  (ref) => ref.watch(factoryProvider).qweatherApi(),
+  (ref) => ref
+      .watch(factoryProvider)
+      .qweatherApi(appIdentity: ref.watch(appIdentityProvider)),
 );
 
 final providerHealthProvider = Provider<ProviderHealthTracker>(
