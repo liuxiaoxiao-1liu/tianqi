@@ -15,6 +15,7 @@ class CurrentWeather {
     required this.windKmh,
     required this.windDirDeg,
     required this.gustKmh,
+    this.visibilityM,
   });
 
   final int time;
@@ -30,6 +31,9 @@ class CurrentWeather {
   final int windDirDeg;
   final double gustKmh;
 
+  /// 能见度（米）。源缺失时为 null。
+  final double? visibilityM;
+
   static CurrentWeather fromJson(Map<String, dynamic> j) => CurrentWeather(
     time: (j['time'] as num).toInt(),
     tempC: (j['temperature_2m'] as num).toDouble(),
@@ -43,6 +47,7 @@ class CurrentWeather {
     windKmh: (j['wind_speed_10m'] as num?)?.toDouble() ?? 0,
     windDirDeg: (j['wind_direction_10m'] as num?)?.toInt() ?? 0,
     gustKmh: (j['wind_gusts_10m'] as num?)?.toDouble() ?? 0,
+    visibilityM: (j['visibility'] as num?)?.toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -58,5 +63,6 @@ class CurrentWeather {
     'wind_speed_10m': windKmh,
     'wind_direction_10m': windDirDeg,
     'wind_gusts_10m': gustKmh,
+    'visibility': visibilityM,
   };
 }

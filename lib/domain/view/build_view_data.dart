@@ -1,4 +1,5 @@
 import '../advice/w16_advice.dart';
+import '../../core/units.dart';
 import '../aqi/aqi_types.dart';
 import '../aqi/q01_decide.dart';
 import '../aqi/q03_band.dart';
@@ -6,6 +7,7 @@ import '../aqi/q04_sort.dart';
 import '../data/t02_missing.dart';
 import '../format/t06_format.dart';
 import '../models/air_quality.dart';
+import '../models/current_weather.dart';
 import '../models/day_point.dart';
 import '../models/forecast_data.dart';
 import '../models/hour_point.dart';
@@ -204,15 +206,28 @@ ViewData buildViewData({
       semanticsLabel: '湿度 ${current.rhPct}%',
     ),
   );
+  // 能见度（S-1）：源缺失时按「—」显示，不隐藏该项。
+  final visM = current.visibilityM;
+  metrics.add(
+    MetricView(
+      key: 'visibility',
+      label: '能见度',
+      value: visM == null
+          ? kAbsentDash
+          : fmt.format(visM / 1000, ValueStyle.distance, units: units),
+      iconKey: 'visibility',
+      semanticsLabel: visM == null
+          ? '能见度 暂无数据'
+          : '能见度 ${fmt.format(visM / 1000, ValueStyle.distance, units: units)}',
+    ),
+  );
   metrics.add(
     MetricView(
       key: 'wind',
       label: '风',
-      value:
-          '${wind.label} ${fmt.format(current.windKmh, ValueStyle.wind, units: units)}',
+      value: _windValue(current, wind, fmt, units),
       iconKey: 'wind',
-      semanticsLabel:
-          '${wind.label}风 ${fmt.format(current.windKmh, ValueStyle.wind, units: units)}',
+      semanticsLabel: _windSemantics(current, wind, fmt, units),
     ),
   );
   metrics.add(
@@ -483,3 +498,38 @@ String _alertColorKey(AlertSeverity severity) => switch (severity) {
 
 /// 两位小时（0 → "00"）。
 String _two(int value) => value.toString().padLeft(2, '0');
+
+/// 风指标的值：平均风 +「阵风」括号（S-1）。
+///
+/// 只在阵风明显大于平均风（≥1.4 倍且差值 ≥15km/h）时追加，
+/// 否则日常数据每行都带括号，反而成噪音。
+String _windValue(
+  CurrentWeather current,
+  WindDirection wind,
+  ValueFormatter fmt,
+  UnitSet units,
+) {
+  final base =
+      '${wind.label} ${fmt.format(current.windKmh, ValueStyle.wind, units: units)}';
+  final gust = current.gustKmh;
+  if (gust <= 0 || gust < current.windKmh * 1.4 || gust - current.windKmh < 15) {
+    return base;
+  }
+  return '$base（阵风 ${fmt.format(gust, ValueStyle.wind, units: units)}）';
+}
+
+/// 风指标的读屏标签，与 [_windValue] 保持一致（E-05）。
+String _windSemantics(
+  CurrentWeather current,
+  WindDirection wind,
+  ValueFormatter fmt,
+  UnitSet units,
+) {
+  final base =
+      '${wind.label}风 ${fmt.format(current.windKmh, ValueStyle.wind, units: units)}';
+  final gust = current.gustKmh;
+  if (gust <= 0 || gust < current.windKmh * 1.4 || gust - current.windKmh < 15) {
+    return base;
+  }
+  return '$base，阵风 ${fmt.format(gust, ValueStyle.wind, units: units)}';
+}

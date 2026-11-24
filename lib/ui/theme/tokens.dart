@@ -224,6 +224,7 @@ abstract final class WeatherIcons {
     'dew': Icons.opacity,
     'sunrise': Icons.wb_twilight,
     'daylight': Icons.light_mode,
+    'visibility': Icons.visibility,
   };
 
   static IconData iconFor(String? key) => values[key] ?? Icons.help_outline;

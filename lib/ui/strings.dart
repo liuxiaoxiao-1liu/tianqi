@@ -130,6 +130,41 @@ abstract final class UiStrings {
   static const String notificationSection = '通知';
   static const String dailyNotification = '每日天气通知';
   static const String dailyNotificationHint = '每天 07:30 提醒一次。';
+
+  // ---- S-2/S-4 天气突变提醒（P5 计划第 15 号文档）----
+  static const String changeSection = '天气提醒';
+  static const String changeMaster = '天气突变提醒';
+  static const String changeMasterHint = '下雨、骤降温、大风、起雾时主动通知你；数据来自本机已缓存的预报。';
+  static const String changeSensitivity = '提醒敏感度';
+  static const String changeSensitivityConservative = '保守';
+  static const String changeSensitivityStandard = '标准';
+  static const String changeSensitivitySensitive = '灵敏';
+  static const String changeSensitivityHint = '保守只报高概率事件，灵敏会多一些提示。';
+  static const String changeKindsTitle = '提醒哪些变化';
+
+  static const String changeRainStartingTitle = '要下雨了';
+  static const String changeRainStartingBody = '预计很快开始下雨，记得带伞。';
+  static const String changeRainEndingTitle = '雨快停了';
+  static const String changeRainEndingBody = '降水即将结束。';
+  static const String changeTempDropTitle = '要降温了';
+  static const String changeTempDropBody = '未来几小时明显降温，注意添衣。';
+  static const String changeTempRiseTitle = '要升温了';
+  static const String changeTempRiseBody = '未来几小时明显升温。';
+  static const String changeStrongWindTitle = '大风要来了';
+  static const String changeStrongWindBody = '阵风较强，注意高空坠物与户外安全。';
+  static const String changeLowVisibilityTitle = '能见度将骤降';
+  static const String changeLowVisibilityBody = '可能有雾，出行注意安全。';
+  static const String changeAqiWorseTitle = '空气要变差了';
+  static const String changeAqiWorseBody = '空气质量将明显下降，敏感人群注意防护。';
+  static const String changeAlertTitle = '灾害预警';
+  static const String changeAlertBody = '气象部门发布了新的预警信号，点击查看详情。';
+
+  static const String changeKindRain = '降雨';
+  static const String changeKindTemperature = '温度变化';
+  static const String changeKindWind = '大风';
+  static const String changeKindVisibility = '能见度';
+  static const String changeKindAqi = '空气质量';
+  static const String changeKindAlert = '灾害预警';
   static const String notificationPermissionDenied = '系统未允许通知，可到系统设置里为晴岚天气开启。';
 
   // 桌面小组件（P2-3）

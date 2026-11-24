@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/units.dart';
 
 import '../domain/models/settings.dart';
+import '../domain/policy/s02_weather_change.dart';
 import '../data/settings/settings_store.dart';
 import 'providers.dart';
 
@@ -36,4 +37,31 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   Future<void> setSceneBackground(bool value) =>
       update(state.copyWith(sceneBackground: value));
+
+  // ---------------- S-4 天气突变提醒 ----------------
+
+  /// 突变提醒总开关。关闭后不排任何突变闹钟（调度侧自己判断）。
+  Future<void> setChangeAlertsEnabled(bool value) =>
+      update(state.copyWith(changeAlertsEnabled: value));
+
+  /// 突变判定敏感度（保守/标准/灵敏）。
+  Future<void> setAlertSensitivity(AlertSensitivity value) =>
+      update(state.copyWith(alertSensitivity: value));
+
+  /// 单类型开关。[disabledChangeKinds] 存的是「被关掉」的类型，
+  /// 所以 [enabled] 为 false 时加入、true 时移除。
+  ///
+  /// 只增删这一个 key，其余保持原样：设置里其他类型的状态不能被这次切换顺带改掉。
+  Future<void> toggleChangeKind(
+    WeatherChangeKind kind, {
+    required bool enabled,
+  }) {
+    final next = Set<WeatherChangeKind>.of(state.disabledChangeKinds);
+    if (enabled) {
+      next.remove(kind);
+    } else {
+      next.add(kind);
+    }
+    return update(state.copyWith(disabledChangeKinds: next));
+  }
 }

@@ -416,6 +416,7 @@ class QWeatherApi {
         text: _str(condition['text']),
       ),
       cloudPct: _pct01ToInt(json['cloudCover']),
+      visibilityM: _numOrNull(_map(json['visibility'])['value'])?.toDouble(),
       pressureHpa: _toHpa(
         _num(_map(json['pressure'])['value']),
         _str(_map(json['pressure'])['unit']),
@@ -460,6 +461,12 @@ class QWeatherApi {
           _numOrNull(_map(wind['speed'])['value']),
           _str(_map(wind['speed'])['unit']),
         ),
+        gustKmh: _toKmhOrNull(
+          _numOrNull(_map(h['windGust'])['value']),
+          _str(_map(h['windGust'])['unit']),
+        ),
+        visibilityM: _numOrNull(_map(h['visibility'])['value'])
+            ?.toDouble(),
       );
     }).toList();
   }

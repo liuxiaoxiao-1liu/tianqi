@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tianqi/core/units.dart';
 import 'package:tianqi/domain/models/settings.dart';
+import 'package:tianqi/domain/policy/s02_weather_change.dart';
 
 void main() {
   group('写实场景背景开关', () {
@@ -40,6 +41,72 @@ void main() {
     test('空 map 全部走默认值', () {
       final settings = AppSettings.fromJson(const <String, dynamic>{});
       expect(settings, const AppSettings());
+    });
+  });
+
+  // S-4：天气突变提醒的设置项（总开关 / 敏感度 / 分类型开关）
+  group('天气提醒设置（S-4）', () {
+    test('默认：总开关开、敏感度标准、没有关掉任何类型', () {
+      const s = AppSettings();
+      expect(s.changeAlertsEnabled, isTrue);
+      expect(s.alertSensitivity, AlertSensitivity.standard);
+      expect(s.disabledChangeKinds, isEmpty);
+    });
+
+    test('toJson / fromJson 往返：敏感度与关闭的类型都保留', () {
+      const settings = AppSettings(
+        changeAlertsEnabled: false,
+        alertSensitivity: AlertSensitivity.sensitive,
+        disabledChangeKinds: <WeatherChangeKind>{
+          WeatherChangeKind.strongWind,
+          WeatherChangeKind.airQualityWorse,
+        },
+      );
+      final restored = AppSettings.fromJson(settings.toJson());
+      expect(restored, settings);
+      expect(restored.alertSensitivity, AlertSensitivity.sensitive);
+      expect(
+        restored.disabledChangeKinds,
+        containsAll(<WeatherChangeKind>[
+          WeatherChangeKind.strongWind,
+          WeatherChangeKind.airQualityWorse,
+        ]),
+      );
+    });
+
+    test('老数据缺这些 key 时全部走默认（升级后不会突然收不到提醒）', () {
+      final json = const AppSettings().toJson()
+        ..remove('changeAlertsEnabled')
+        ..remove('alertSensitivity')
+        ..remove('disabledChangeKinds');
+      final restored = AppSettings.fromJson(json);
+      expect(restored.changeAlertsEnabled, isTrue);
+      expect(restored.alertSensitivity, AlertSensitivity.standard);
+      expect(restored.disabledChangeKinds, isEmpty);
+    });
+
+    test('disabledChangeKinds 是集合语义：顺序不同也相等', () {
+      const a = AppSettings(
+        disabledChangeKinds: <WeatherChangeKind>{
+          WeatherChangeKind.strongWind,
+          WeatherChangeKind.lowVisibility,
+        },
+      );
+      const b = AppSettings(
+        disabledChangeKinds: <WeatherChangeKind>{
+          WeatherChangeKind.lowVisibility,
+          WeatherChangeKind.strongWind,
+        },
+      );
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('未知的类型名被忽略，不会抛异常', () {
+      final json = const AppSettings().toJson()
+        ..['disabledChangeKinds'] = <String>['notARealKind'];
+      final restored = AppSettings.fromJson(json);
+      expect(restored.disabledChangeKinds, isEmpty);
     });
   });
 
