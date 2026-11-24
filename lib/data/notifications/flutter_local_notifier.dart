@@ -9,7 +9,7 @@ import 'notification_service.dart';
 
 /// 生产实现：`flutter_local_notifications` 的本地通知（P2-2 每日 + S-3 突变）。
 ///
-/// 方案边界（见 `docs/12-每日通知.md`）：
+/// 方案边界（见 `docs/12-每日通知.md`、`docs/15-功能补全计划.md` S-3）：
 /// - 纯本地定时，不连服务端；App 被杀/长期没打开时内容停在最后一次成功刷新的数据；
 /// - 每天重复靠 `matchDateTimeComponents: DateTimeComponents.time`，用**城市时区**
 ///   而不是设备时区；
@@ -18,7 +18,7 @@ import 'notification_service.dart';
 ///   精确闹钟豁免审核。突变提醒沿用同一模式：提前量本身就是分钟级的缓冲，
 ///   晚几分钟不影响「带伞 / 添衣」这个动作。
 ///
-/// 两段 id 严格隔离：每日 1001（固定，覆盖式）；突变 2001–2099（每类每桶一个）。
+/// 两段 id 严格隔离：每日 1001（固定，覆盖式）；突变 2001–2990（账本分配）。
 class FlutterLocalNotifier implements NotificationService {
   FlutterLocalNotifier({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -51,19 +51,44 @@ class FlutterLocalNotifier implements NotificationService {
 
   @override
   Future<bool> requestPermission() async {
+    AndroidFlutterLocalNotificationsPlugin? android;
+    try {
+      android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+    } catch (_) {
+      // 插件未注册（单元/组件测试、桌面）：没有「权限」这个概念，
+      // 视为已授权。**不能**把它当成「用户拒绝」——那会让调用方
+      // 无端回滚用户的开关。
+      return true;
+    }
+    // 非 Android 平台或旧系统：没有运行时权限可申请，视为已授权。
+    if (android == null) return true;
+    try {
+      // Android 13+ 会弹系统对话框；Android 12 及以下返回 null（已授权）。
+      final bool? granted = await android.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      // 走到这里说明平台确实在跑、但申请失败：这才是真正的「被拒」。
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> hasPermission() async {
     try {
       final AndroidFlutterLocalNotificationsPlugin? android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
-      // 非 Android（测试/桌面）或旧系统：没有运行时权限可申请，视为已授权。
+      // 非 Android 平台没有这个查询；旧系统默认已授权。
       if (android == null) return true;
-      // Android 13+ 会弹系统对话框；Android 12 及以下返回 null（已授权）。
-      final bool? granted = await android.requestNotificationsPermission();
-      return granted ?? true;
+      final bool? enabled = await android.areNotificationsEnabled();
+      // null = 平台没实现查询，不因此判定为「没权限」。
+      return enabled ?? true;
     } catch (_) {
-      // 拒绝/平台异常都不抛给调用方，由状态层回滚开关并提示。
-      return false;
+      // 查询失败不能等同于「没权限」，否则会误报一整类错误。
+      return true;
     }
   }
 
@@ -129,45 +154,70 @@ class FlutterLocalNotifier implements NotificationService {
   // ---------------------------------------------------------------------------
 
   @override
-  Future<void> scheduleChangeAlerts(
-    List<WeatherChange> changes, {
+  Future<Set<int>> scheduleChangePlans(
+    List<ChangeAlertPlan> plans, {
     required int now,
     String? tzName,
   }) async {
-    if (changes.isEmpty) return;
-    // 先算计划：过滤与时刻都在 domain 纯函数里，这里只管执行。
-    final List<ChangeAlertPlan> plans = planChangeAlerts(changes, now: now);
-    if (plans.isEmpty) return;
+    final Set<int> ok = <int>{};
+    if (plans.isEmpty) return ok;
 
     await init();
     final tz.Location location = _resolveLocation(
       (tzName == null || tzName.isEmpty) ? kFallbackTimeZone : tzName,
     );
+    final tz.TZDateTime cityNow = _toCityTime(now, location);
 
     for (final ChangeAlertPlan plan in plans) {
-      if (plan.mode == ChangeAlertMode.immediate) {
-        await _show(plan.change, id: plan.id);
-        continue;
+      // 逐条 try/catch：插件会对「已过期的时刻」抛 ArgumentError，
+      // 一条失败不能把剩下所有闹钟一起带走（那会形成「永远排不上」的死循环）。
+      try {
+        if (plan.mode == ChangeAlertMode.immediate) {
+          await _show(plan.change, id: plan.id);
+          ok.add(plan.id);
+          continue;
+        }
+        final tz.TZDateTime at = _toCityTime(plan.atEpoch!, location);
+        // 时区换算后已被同城时区的「现在」追上：不排过去时刻的闹钟。
+        if (!at.isAfter(cityNow)) continue;
+        final ChangeMessage message = changeMessageOf(plan.change);
+        await _plugin.zonedSchedule(
+          id: plan.id,
+          title: message.title,
+          body: message.body,
+          scheduledDate: at,
+          notificationDetails: _changeDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          // 突变是一次性事件：不重复，不加 matchDateTimeComponents。
+        );
+        ok.add(plan.id);
+      } catch (_) {
+        // 单条失败：跳过，继续排后面的。调用方只把 ok 里的写进账本，
+        // 于是下轮刷新会自动重试失败的那条。
       }
-      final tz.TZDateTime at = _toCityTime(plan.atEpoch!, location);
-      // 极少数情况下（时区换算后已被同城时区的「现在」追上）再兜一次底：
-      // 不给系统排一个过去时刻的闹钟。
-      if (!at.isAfter(_toCityTime(now, location))) continue;
-      final ChangeMessage message = changeMessageOf(plan.change);
-      await _plugin.zonedSchedule(
-        id: plan.id,
-        title: message.title,
-        body: message.body,
-        scheduledDate: at,
-        notificationDetails: _changeDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        // 突变是一次性事件：不重复，不加 matchDateTimeComponents。
-      );
+    }
+    return ok;
+  }
+
+  @override
+  Future<void> cancelChangeAlerts(Iterable<int> ids) async {
+    final List<int> targets = <int>[
+      for (final int id in ids)
+        if (_isChangeAlertId(id)) id,
+    ];
+    if (targets.isEmpty) return;
+    await init();
+    for (final int id in targets) {
+      try {
+        await _plugin.cancel(id: id);
+      } catch (_) {
+        // 单条取消失败不阻塞其余；残留的闹钟最坏也就是多响一次。
+      }
     }
   }
 
   @override
-  Future<void> cancelChangeAlerts() async {
+  Future<void> cancelAllChangeAlerts() async {
     await init();
     try {
       // 只取消自己这一段：每日通知（1001）与别的模块的通知一律不动。
@@ -195,7 +245,7 @@ class FlutterLocalNotifier implements NotificationService {
   @override
   Future<void> showImmediate(WeatherChange change) async {
     await init();
-    await _show(change, id: changeAlertId(change));
+    await _show(change, id: changeAlertIdOf(change.eventKey));
   }
 
   Future<void> _show(WeatherChange change, {required int id}) async {

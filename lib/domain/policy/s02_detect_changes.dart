@@ -100,9 +100,12 @@ WeatherChangeSeverity _severityOf(
 ///
 /// [now] 由调用方传入（epoch 秒），保证纯函数与可测。
 /// [disabledKinds] 为设置里被用户关闭的类型；命中则跳过。
+/// [cityId] 是这条突变所属城市（`Location.id`）；通知调度靠它区分多城市，
+/// 缺省空串时保持既有行为（单城市/测试）。
 /// 返回值按「发生时刻」升序排列，同一 dedupeKey 只保留最早一条。
 List<WeatherChange> detectWeatherChanges({
   required int now,
+  String cityId = '',
   ForecastData? forecast,
   List<MinutelyPoint>? minutely,
   AirQuality? aqi,
@@ -115,7 +118,8 @@ List<WeatherChange> detectWeatherChanges({
 
   void add(WeatherChange change) {
     if (disabledKinds.contains(change.kind)) return;
-    out.add(change);
+    // 统一在出口补城市归属：各条规则不必重复传参，也不会漏。
+    out.add(change.cityId.isEmpty ? change.withCityId(cityId) : change);
   }
 
   // ---------- 1. 降雨开始 / 雨将停（W-14 复用）----------

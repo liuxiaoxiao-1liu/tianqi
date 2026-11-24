@@ -169,6 +169,18 @@ class _HomeShell extends ConsumerWidget {
       AppSettings next,
     ) {
       if (previous == null) return;
+
+      // P0-2 兜底：总开关从关拨到开时申请一次通知权限。突变提醒默认是开的，
+      // 但「默认开」不等于「系统已授权」——不申请的话，排程会静默成功却
+      // 永远不展示，用户只会觉得功能坏了。被拒则把开关回滚并留下错误原因。
+      //
+      // 主路径在设置页（先要权限、拿到才落设置，避免开关亮一下又弹回去）；
+      // 这里兜住「非 UI 途径改了设置」的情况。已授权时重复申请是空操作，
+      // 系统直接返回 true 不弹窗，因此两条路径并存不会骚扰用户。
+      if (!previous.changeAlertsEnabled && next.changeAlertsEnabled) {
+        unawaited(_enableChangeAlertsWithPermission(ref));
+      }
+
       final bool changed =
           previous.changeAlertsEnabled != next.changeAlertsEnabled ||
           previous.alertSensitivity != next.alertSensitivity ||
@@ -182,6 +194,18 @@ class _HomeShell extends ConsumerWidget {
     });
 
     return const HomeScreen();
+  }
+
+  /// 打开突变提醒：先要权限，被拒就回滚开关。
+  ///
+  /// 回滚放在这里而不是 state 层：`AppSettings` 由设置层持有，
+  /// 通知调度只负责报告「授权失败」这件事。
+  Future<void> _enableChangeAlertsWithPermission(WidgetRef ref) async {
+    final bool granted = await ref
+        .read(changeAlertProvider.notifier)
+        .requestPermissionForChangeAlerts();
+    if (granted) return;
+    await ref.read(settingsProvider.notifier).setChangeAlertsEnabled(false);
   }
 }
 

@@ -23,11 +23,13 @@ import 'package:tianqi/domain/models/legal_consent.dart';
 import 'package:tianqi/domain/models/settings.dart';
 import 'package:tianqi/domain/policy/s02_weather_change.dart';
 import 'package:tianqi/state/providers.dart';
+import 'package:tianqi/state/change_alert_notifier.dart';
 import 'package:tianqi/state/settings_notifier.dart';
 import 'package:tianqi/ui/screens/settings_screen.dart';
 import 'package:tianqi/ui/strings.dart';
 
 import '../fixtures/consent_fixture.dart';
+import '../fixtures/fake_notifier.dart';
 import '../fixtures/fake_provider.dart';
 import '../fixtures/forecast_fixture.dart';
 
@@ -324,4 +326,78 @@ void main() {
     // 关总开关不清空分类型记录：重新打开时用户的取舍还在。
     expect(s.disabledChangeKinds, hasLength(2));
   });
+
+  // P0-2：权限状态要能被 UI 读到。
+  //
+  // 注意：总开关默认是 **true**（`settings.dart`），所以「false→true」这条
+  // 路径对新用户根本不会触发——这正是权限必须单独检查的原因，见下面
+  // 「默认开但未授权」那条。设置页只用这里报告的 hasPermission/lastError
+  // 决定是否显示常驻提示。
+  group('权限联动（P0-2）', () {
+    test('权限被拒 → state.hasPermission=false 且 lastError=permissionDenied', () async {
+      final ProviderContainer c = _permContainer(permissionGranted: false);
+      addTearDown(c.dispose);
+
+      final bool granted = await c
+          .read(changeAlertProvider.notifier)
+          .requestPermissionForChangeAlerts();
+
+      expect(granted, isFalse);
+      final ChangeAlertState st = c.read(changeAlertProvider);
+      expect(st.hasPermission, isFalse);
+      expect(st.lastError, ChangeAlertError.permissionDenied);
+    });
+
+    test('权限授予 → hasPermission=true，错误清空', () async {
+      final ProviderContainer c = _permContainer(permissionGranted: true);
+      addTearDown(c.dispose);
+
+      final bool granted = await c
+          .read(changeAlertProvider.notifier)
+          .requestPermissionForChangeAlerts();
+
+      expect(granted, isTrue);
+      final ChangeAlertState st = c.read(changeAlertProvider);
+      expect(st.hasPermission, isTrue);
+      expect(st.lastError, isNull);
+    });
+
+    test('默认开但未授权：一次判定后 hasPermission 应为 false（新用户最常见的坑）', () async {
+      // 这是真实的「新装用户」状态：设置里开关是开的，但系统从没授过权。
+      final ProviderContainer c = _permContainer(permissionGranted: false);
+      addTearDown(c.dispose);
+
+      // 总开关默认值确认：确实没有「用户主动打开」这个动作可用。
+      expect(
+        c.read(settingsProvider).changeAlertsEnabled,
+        isTrue,
+        reason: '默认开，所以只能靠「检查权限」发现问题，不能靠「用户拨开关」',
+      );
+
+      await c.read(changeAlertProvider.notifier).evaluate();
+      expect(
+        c.read(changeAlertProvider).hasPermission,
+        isFalse,
+        reason: 'evaluate 必须自己查权限，否则新用户永远发现不了没授权',
+      );
+      expect(
+        c.read(changeAlertProvider).lastError,
+        ChangeAlertError.permissionDenied,
+      );
+    });
+  });
 }
+
+/// 只装配「权限」相关依赖的容器：不需要整棵天气树。
+ProviderContainer _permContainer({required bool permissionGranted}) =>
+    ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(MemoryKeyValueStore()),
+        notificationServiceProvider.overrideWithValue(
+          FakeNotifier(
+            permissionGranted: permissionGranted,
+            hasPermissionValue: permissionGranted,
+          ),
+        ),
+      ],
+    );

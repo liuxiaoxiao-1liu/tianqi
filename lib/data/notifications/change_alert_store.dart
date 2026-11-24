@@ -1,16 +1,69 @@
 import 'dart:convert';
 
 import '../cache/key_value_store.dart';
+import '../../domain/notifications/change_alert_schedule.dart';
+
+/// 突变闹钟**账本**的持久化（S-3）。
+///
+/// key 固定 `changeAlerts:book`，值是一行 JSON：
+/// `{"<eventKey>": {"id": 2007, "at": 1795539600}}`。
+///
+/// 为什么必须落盘：进程被系统杀掉后重启，App 需要知道系统里**已经**排了哪些
+/// 突变闹钟，才能只撤「这次不再需要」的那些。没有账本就只能「全取消再全排」，
+/// 而那样每次刷新都有空窗期。
+class ChangeAlertBookStore {
+  ChangeAlertBookStore(this.store);
+
+  final KeyValueStore store;
+
+  static const String key = 'changeAlerts:book';
+
+  /// 账本条目的保留时长：过去 24 小时的条目下次读写时清掉。
+  ///
+  /// 事件本身就是「未来才发生」的，排完即用；超过一天的旧条目只可能是
+  /// 系统没送来/被用户清掉的历史残留，留着没有意义还会无限增长。
+  static const int staleSeconds = 24 * 3600;
+
+  Future<ChangeAlertBook> read({required int now}) async {
+    final String? raw = await store.getString(key);
+    if (raw == null || raw.isEmpty) return const ChangeAlertBook();
+    final ChangeAlertBook book = _decode(raw);
+    final Map<String, ChangeAlertBookEntry> alive =
+        <String, ChangeAlertBookEntry>{
+          for (final MapEntry<String, ChangeAlertBookEntry> e
+              in book.entries.entries)
+            if (now - e.value.atEpoch < staleSeconds) e.key: e.value,
+        };
+    return ChangeAlertBook(alive);
+  }
+
+  Future<void> write(ChangeAlertBook book) async {
+    if (book.isEmpty) {
+      await store.remove(key);
+      return;
+    }
+    await store.setString(key, jsonEncode(book.toJson()));
+  }
+
+  Future<void> clear() => store.remove(key);
+
+  static ChangeAlertBook _decode(String raw) {
+    try {
+      return ChangeAlertBook.fromJson(jsonDecode(raw));
+    } catch (_) {
+      // 一条脏记录不能让它之后所有通知都排不上：当成空账本重来。
+      return const ChangeAlertBook();
+    }
+  }
+}
 
 /// 突变提醒的去重记录（S-3）。
 ///
 /// key 固定 `changeAlerts:notified`，值是一行 JSON：`{"<dedupeKey>": <epoch 秒>}`。
 ///
-/// 为什么要存时刻而不是只存 key 列表：
-/// 同一场突变在 15 分钟时间桶内会反复被判出来（每次刷新都会重跑判定），
-/// 完全不记就会重复排程；但**永远**记住又会让「昨天提醒过的同一类突变」
-/// 今天再也提醒不了。因此按时间过期：超过 [ttlSeconds] 的记录在每次读写时
-/// 顺手清掉，既避免通知栏刷屏，也避免记录无限增长。
+/// **只用于官方预警**：同一条预警（`alert:<id>`）永远只提醒一次。
+/// 预报型突变不再走这里——它们的身份是事件键（kind + cityId），
+/// 由账本负责「同一场雨只占一个闹钟」，用时间桶去重反而会双响。
 class ChangeAlertDedupeStore {
   ChangeAlertDedupeStore(this.store);
 
@@ -19,14 +72,9 @@ class ChangeAlertDedupeStore {
   static const String key = 'changeAlerts:notified';
 
   /// 记录保留时长：24 小时。
-  ///
-  /// 比任何判定窗口（最长 12h 的 AQI 窗口）都长，因此「一次数据只提醒一次」；
-  /// 又足够短，第二天同类突变仍能提醒。
   static const int ttlSeconds = 24 * 3600;
 
   /// 读取已提醒过的记录（dedupeKey → 首次提醒时刻），顺带丢弃过期项。
-  ///
-  /// 读取本身**不写回**：写回交给 [prune] / [mark]，避免每次刷新都多一次写盘。
   Future<Map<String, int>> read({required int now}) async {
     final String? raw = await store.getString(key);
     if (raw == null || raw.isEmpty) return <String, int>{};
@@ -73,13 +121,8 @@ class ChangeAlertDedupeStore {
     await store.setString(key, jsonEncode(decoded));
   }
 
-  /// 清空（用户关闭总开关或清空城市时调用）。
   Future<void> clear() => store.remove(key);
 
-  /// 宽松解析：损坏的 JSON 回退成空表，绝不因为一条脏记录让提醒整体失效。
-  ///
-  /// 兼容旧格式（纯字符串数组）：解析成「时刻 0」的记录，等价于已过期，
-  /// 下次写入时自然被清理。
   static Map<String, int> _decode(String raw) {
     try {
       final Object? decoded = jsonDecode(raw);

@@ -6,6 +6,7 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../core/units.dart';
 import '../../domain/policy/s02_weather_change.dart';
+import '../../state/change_alert_notifier.dart';
 import '../../state/notification_notifier.dart';
 import '../../state/providers.dart';
 import '../../state/settings_notifier.dart';
@@ -101,6 +102,8 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final notification = ref.watch(notificationProvider);
+    final changeAlerts = ref.watch(changeAlertProvider);
+    final changeAlertsNotifier = ref.read(changeAlertProvider.notifier);
     final theme = Theme.of(context);
 
     return ScenePageScaffold(
@@ -226,8 +229,55 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.changeAlertsEnabled,
                 activeTrackColor: theme.colorScheme.primary,
                 activeThumbColor: theme.colorScheme.onPrimary,
-                onChanged: notifier.setChangeAlertsEnabled,
+                // S-3/P0-2：打开开关必须真的去要通知权限。
+                // Android 13+ 未授权时 zonedSchedule 会「调用成功但不展示」，
+                // 不在这里申请就会出现「开关是开的、却一条都收不到」。
+                onChanged: (bool value) async {
+                  if (!value) {
+                    // 关闭：直接落设置。state 层监听到总开关变化会撤销已排闹钟。
+                    notifier.setChangeAlertsEnabled(false);
+                    return;
+                  }
+                  // 打开：先要权限，拿到才落设置。
+                  // 顺序很关键——先落设置再要权限的话，用户拒绝后开关还亮着，
+                  // 但他永远收不到提醒（Android 13+ 未授权时排程「成功但不展示」）。
+                  final bool granted = await changeAlertsNotifier
+                      .requestPermissionForChangeAlerts();
+                  if (granted) {
+                    notifier.setChangeAlertsEnabled(true);
+                  } else if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(UiStrings.changePermissionDenied),
+                      ),
+                    );
+                  }
+                },
               ),
+              // 权限没给时给一条常驻提示，避免用户以为功能坏了。
+              if (settings.changeAlertsEnabled && !changeAlerts.hasPermission)
+                Padding(
+                  padding: const EdgeInsets.only(top: UiSpacing.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        Icons.notifications_off_outlined,
+                        size: 16,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: UiSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          UiStrings.changePermissionHint,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: UiSpacing.md),
               // 联动：总开关关闭时，下面的敏感度与分类型都不该可点——
               // 置灰比「点了没反应」更能说明它们从属于总开关。

@@ -473,8 +473,8 @@ void main() {
       );
     });
 
-    test('去重键：同类型同时间桶只保留一条', () {
-      // 两个时刻落在同一个 900s 桶内 → 只保留最早一条。
+    test('同一类突变只保留一条（同城市的事件键去重）', () {
+      // 两个大风点属于同一座城市的同一个「下一场大风」事件 → 只保留最早一条。
       final f = _forecast(
         hourly: <HourPoint>[
           _hour(offsetSec: 3600, gustKmh: 55),
@@ -485,6 +485,26 @@ void main() {
           .where((c) => c.kind == WeatherChangeKind.strongWind)
           .toList();
       expect(winds.length, 1);
+    });
+
+    test('两个城市同类突变是两条不同的事件（通知 id 不能互相覆盖）', () {
+      final f = _forecast(
+        hourly: <HourPoint>[_hour(offsetSec: 3600, gustKmh: 55)],
+      );
+      final a = detectWeatherChanges(now: kNow, forecast: f, cityId: 'cityA');
+      final b = detectWeatherChanges(now: kNow, forecast: f, cityId: 'cityB');
+      expect(a.single.eventKey, isNot(b.single.eventKey));
+      expect(a.single.eventKey, contains('cityA'));
+      expect(b.single.eventKey, contains('cityB'));
+    });
+
+    test('cityId 缺省为空串 → 与既有行为完全一致', () {
+      final f = _forecast(
+        hourly: <HourPoint>[_hour(offsetSec: 3600, gustKmh: 55)],
+      );
+      final changes = detectWeatherChanges(now: kNow, forecast: f);
+      expect(changes.single.cityId, isEmpty);
+      expect(changes.single.eventKey, 'strongWind|');
     });
   });
 }

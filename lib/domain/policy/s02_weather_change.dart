@@ -1,6 +1,6 @@
 /// S-2 天气突变判定的**共享契约**。
 ///
-/// 这个文件只定义类型，不含判定逻辑——判定在 `s02_weather_change.dart` 里。
+/// 这个文件只定义类型，不含判定逻辑——判定在 `s02_detect_changes.dart` 里。
 /// 拆开是为了让「判定算法」与「UI/通知/设置」三部分能并行开发且互不改动对方文件。
 ///
 /// 设计约束（与项目既有算法同风格）：
@@ -62,6 +62,7 @@ class WeatherChange {
     required this.bodyKey,
     this.valueText,
     this.dedupeKey,
+    this.cityId = '',
   });
 
   /// 突变类型。
@@ -90,12 +91,42 @@ class WeatherChange {
 
   /// 去重指纹：同一类突变在相近时刻只应提醒一次。
   ///
-  /// 默认由 (kind + 时间桶) 生成；调用方可显式给更强的键。
+  /// 官方预警用 `alert:<id>`（同一条预警永远只提醒一次）；
+  /// 其余为空，由 [effectiveDedupeKey] 按事件键兜底。
   final String? dedupeKey;
 
+  /// 这条突变属于哪个城市（`Location.id`，如 `geo:30.294,120.164`）。
+  ///
+  /// 判定层默认不填（空串），由调用方传入。**通知 id 与闹钟账本都按
+  /// (kind, cityId) 区分**，否则 20 个城市的同类突变会互相覆盖。
+  final String cityId;
+
+  /// 事件键：**不含时间**的稳定标识。
+  ///
+  /// 这是「同一场突变」的身份：同一城市同一类突变，无论这次算出来的发生
+  /// 时刻是 14:00 还是 14:15，都是同一个事件，只应占用一个通知 id、
+  /// 只应响一次。用它做闹钟账本的主键，才不会出现「14:00 排一条、
+  /// 14:15 又排一条」的双响。
+  String get eventKey => '${kind.name}|$cityId';
+
   /// 实际用于去重的键（永不为 null）。
-  String get effectiveDedupeKey =>
-      dedupeKey ?? '${kind.name}@${atEpoch ~/ kDedupeBucketSeconds}';
+  ///
+  /// 官方预警保留 `alert:<id>` 的强键（同一条预警永远只提醒一次）；
+  /// 其余回落到**事件键**而不是时间桶——时间桶会让同一场雨每 15 分钟
+  /// 换一个指纹，于是被当成新事件重复提醒。
+  String get effectiveDedupeKey => dedupeKey ?? eventKey;
+
+  /// 补上城市归属（判定层统一在出口处调用，避免每条规则都重复传 cityId）。
+  WeatherChange withCityId(String value) => WeatherChange(
+    kind: kind,
+    severity: severity,
+    atEpoch: atEpoch,
+    titleKey: titleKey,
+    bodyKey: bodyKey,
+    valueText: valueText,
+    dedupeKey: dedupeKey,
+    cityId: value,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -106,6 +137,7 @@ class WeatherChange {
       other.titleKey == titleKey &&
       other.bodyKey == bodyKey &&
       other.valueText == valueText &&
+      other.cityId == cityId &&
       other.effectiveDedupeKey == effectiveDedupeKey;
 
   @override
@@ -116,6 +148,7 @@ class WeatherChange {
     titleKey,
     bodyKey,
     valueText,
+    cityId,
     effectiveDedupeKey,
   );
 
@@ -125,10 +158,10 @@ class WeatherChange {
       '${valueText == null ? '' : ', $valueText'})';
 }
 
-/// 去重时间桶（秒）。
+/// 15 分钟时间桶（秒）。
 ///
-/// 900s = 15 分钟，与最短刷新间隔一致：同一小时内反复刷新不会重复提醒，
-/// 但隔了半小时后的新一次突变仍能提醒。
+/// 如今**不再用于去重指纹**（那会把同一场雨拆成多个事件），
+/// 只作为「发生时刻漂移多少算值得重排」的粒度参考。
 const int kDedupeBucketSeconds = 900;
 
 /// 通知提前量（秒）：在这些时刻**之前**多久提醒。

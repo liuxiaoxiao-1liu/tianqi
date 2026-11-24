@@ -23,19 +23,15 @@ class FakeScheduledNotification {
 /// 一次突变排程的参数快照（S-3）。
 class FakeChangeSchedule {
   const FakeChangeSchedule({
-    required this.changes,
-    required this.now,
     required this.plans,
+    required this.now,
     this.tzName,
   });
 
-  /// 调用方传进来的原始突变列表（未过滤）。
-  final List<WeatherChange> changes;
+  /// 本次真正投递的计划（已由 domain 对账算好 id 与时刻）。
+  final List<ChangeAlertPlan> plans;
 
   final int now;
-
-  /// 按 domain 计划算出的实际动作（过滤 + id + 时刻）。
-  final List<ChangeAlertPlan> plans;
 
   final String? tzName;
 
@@ -50,36 +46,48 @@ class FakeChangeSchedule {
     for (final ChangeAlertPlan p in plans)
       if (p.mode == ChangeAlertMode.immediate) p.id,
   ];
+
+  List<String> get eventKeys =>
+      plans.map((ChangeAlertPlan p) => p.eventKey).toList();
 }
 
 /// [NotificationService] 的测试替身。
-///
-/// 突变排程部分**照抄生产实现的计划逻辑**（都调 `planChangeAlerts`），
-/// 因此测试断言的 id/时刻与真机行为一致，而不是另造一套假规则。
 class FakeNotifier implements NotificationService {
   FakeNotifier({
     this.permissionGranted = true,
+    this.hasPermissionValue = true,
     this.throwOnInit = false,
     this.throwOnScheduleChange = false,
+    this.failIds = const <int>{},
   });
 
   /// 权限申请的结果（false = 用户拒绝）。
   bool permissionGranted;
 
+  /// `hasPermission()` 的返回值（模拟「默认开着但系统没授权」）。
+  bool hasPermissionValue;
+
   /// true 时 init 抛错，用于覆盖「初始化失败也不抛给 UI」的分支。
   bool throwOnInit;
 
-  /// true 时突变排程抛错，用于覆盖「排程失败不阻塞主流程」的分支。
+  /// true 时整批排程抛错，用于覆盖「排程失败不阻塞主流程」的分支。
   bool throwOnScheduleChange;
+
+  /// 这些 id 的「单条投递」失败（模拟某条恰好过期抛 ArgumentError）。
+  Set<int> failIds;
 
   int initCalls = 0;
   int permissionCalls = 0;
   int cancelCalls = 0;
-  int cancelChangeCalls = 0;
+  int cancelAllChangeCalls = 0;
+
+  /// 每次 cancelChangeAlerts(ids) 收到的 id（累计，便于断言「撤了哪些」）。
+  final List<int> cancelledChangeIds = <int>[];
+
   final List<FakeScheduledNotification> scheduled =
       <FakeScheduledNotification>[];
 
-  /// 每次 `scheduleChangeAlerts` 调用一条记录（含空调用，便于断言「没排」）。
+  /// 每次 `scheduleChangePlans` 调用一条记录（含空调用，便于断言「没排」）。
   final List<FakeChangeSchedule> changeSchedules = <FakeChangeSchedule>[];
 
   /// 立即弹过的突变。
@@ -109,6 +117,9 @@ class FakeNotifier implements NotificationService {
   }
 
   @override
+  Future<bool> hasPermission() async => hasPermissionValue;
+
+  @override
   Future<void> scheduleDaily({
     required int hour,
     required int minute,
@@ -133,30 +144,33 @@ class FakeNotifier implements NotificationService {
   }
 
   @override
-  Future<void> scheduleChangeAlerts(
-    List<WeatherChange> changes, {
+  Future<Set<int>> scheduleChangePlans(
+    List<ChangeAlertPlan> plans, {
     required int now,
     String? tzName,
   }) async {
-    final List<ChangeAlertPlan> plans = planChangeAlerts(changes, now: now);
     changeSchedules.add(
-      FakeChangeSchedule(
-        changes: List<WeatherChange>.of(changes),
-        now: now,
-        plans: plans,
-        tzName: tzName,
-      ),
+      FakeChangeSchedule(plans: List<ChangeAlertPlan>.of(plans), now: now, tzName: tzName),
     );
     if (throwOnScheduleChange) throw StateError('schedule failed');
-    // 立即类走 showImmediate 的语义：记到 immediate 里，便于断言。
+    // 逐条容错语义与生产实现一致：失败的 id 不返回，其余照常。
+    final Set<int> ok = <int>{};
     for (final ChangeAlertPlan p in plans) {
+      if (failIds.contains(p.id)) continue;
       if (p.mode == ChangeAlertMode.immediate) immediate.add(p.change);
+      ok.add(p.id);
     }
+    return ok;
   }
 
   @override
-  Future<void> cancelChangeAlerts() async {
-    cancelChangeCalls++;
+  Future<void> cancelChangeAlerts(Iterable<int> ids) async {
+    cancelledChangeIds.addAll(ids);
+  }
+
+  @override
+  Future<void> cancelAllChangeAlerts() async {
+    cancelAllChangeCalls++;
   }
 
   @override
