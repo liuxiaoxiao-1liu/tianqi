@@ -13,6 +13,17 @@ class ChangelogEntry {
 
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
   ChangelogEntry(
+    version: '1.4.0',
+    date: '2026-11-26',
+    items: <String>[
+      '新增：点通知直接跳到对应页面——官方预警会打开预警详情，其他类型回到主屏',
+      '新增：后台每小时检查一次官方灾害预警，气象台临时发布的预警也能收到（不再只能等 App 打开）',
+      '修复：关掉「降雨」「温度变化」开关后完全看不出差别的问题（雨停与升温原来被当成「不必打扰」悄悄丢掉）',
+      '修复：空气质量恰好 150 时被误报成「转差」（150 在国标里仍是轻度污染）',
+      '设置页「天气提醒」现在会显示当前已安排几条提醒',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.3.0',
     date: '2026-11-25',
     items: <String>[

@@ -186,7 +186,7 @@ abstract final class UiStrings {
   static const String sceneBackgroundHint = '关闭后使用渐变背景，更省电。';
   static const String aboutEntry = '关于天气与数据来源';
   static const String version = '版本';
-  static const String appVersion = '1.3.0';
+  static const String appVersion = '1.4.0';
   static const String changelogTitle = '更新日志';
   static const String licensesTitle = '开源许可';
 
