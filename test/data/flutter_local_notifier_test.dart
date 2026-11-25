@@ -4,6 +4,8 @@
 // 断言「排了哪些 id / 时刻 / 文案 / 渠道 / 取消范围」——跑的是**真正的生产代码**
 // 与真正的插件参数映射（zonedSchedule 的 toMap、validate 等），
 // 只是把最后的平台投递换成了记录器。
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -13,6 +15,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:tianqi/data/notifications/flutter_local_notifier.dart';
 import 'package:tianqi/data/notifications/notification_service.dart';
 import 'package:tianqi/domain/notifications/change_alert_schedule.dart';
+import 'package:tianqi/domain/notifications/notification_tap.dart';
 import 'package:tianqi/domain/policy/s02_weather_change.dart';
 
 /// 基准时刻取 2030 年（远未来），这样插件内部的
@@ -32,6 +35,9 @@ class _Call {
   int get id => _raw['id']! as int;
   String? get title => _raw['title'] as String?;
   String? get body => _raw['body'] as String?;
+
+  /// S-5：通知带出去的 payload（旧版本没有这个键，所以是可空的）。
+  String? get payload => _raw['payload'] as String?;
 
   int get atEpoch {
     final String dateTime = _raw['scheduledDateTime']! as String;
@@ -67,12 +73,19 @@ class _Recorder {
   final List<_Call> zoned = <_Call>[];
   final List<int> shown = <int>[];
   final List<int> cancelled = <int>[];
+
+  /// 每次 show 的原始参数（S-5：断言立即弹的通知也带 payload）。
+  final List<Map<Object?, Object?>> shownRaw = <Map<Object?, Object?>>[];
   List<Map<Object?, Object?>> pending = <Map<Object?, Object?>>[];
   bool failPending = false;
   bool notificationsEnabled = true;
 
   /// 这些 id 的 zonedSchedule 抛 ArgumentError（模拟时刻刚好过期）。
   Set<int> throwIds = <int>{};
+
+  /// `getNotificationAppLaunchDetails` 的返回（S-5 冷启动）。
+  Map<Object?, Object?>? launchDetails;
+  bool failLaunchDetails = false;
 
   Future<Object?> handle(MethodCall call) async {
     switch (call.method) {
@@ -90,7 +103,10 @@ class _Recorder {
         zoned.add(parsed);
         return null;
       case 'show':
-        shown.add((call.arguments as Map<Object?, Object?>)['id']! as int);
+        final Map<Object?, Object?> args =
+            call.arguments as Map<Object?, Object?>;
+        shown.add(args['id']! as int);
+        shownRaw.add(args);
         return null;
       case 'cancel':
         cancelled.add((call.arguments as Map<Object?, Object?>)['id']! as int);
@@ -102,6 +118,11 @@ class _Recorder {
         return true;
       case 'areNotificationsEnabled':
         return notificationsEnabled;
+      case 'getNotificationAppLaunchDetails':
+        if (failLaunchDetails) {
+          throw PlatformException(code: 'unavailable');
+        }
+        return launchDetails;
       default:
         return null;
     }
@@ -434,4 +455,225 @@ void main() {
       expect(NotificationIds.changeAlertChannelName, kChangeAlertChannelName);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // S-5 通知点击跳转
+  // ---------------------------------------------------------------------------
+  group('S-5 payload 真的落到了平台调用上', () {
+    test('定时排程带 payload，且能解回这条突变的 kind + cityId', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleChangePlans(
+        _plans(<WeatherChange>[_change(cityId: 'geo:30.294,120.164')]),
+        now: kNow,
+      );
+
+      final String? payload = recorder.zoned.single.payload;
+      expect(payload, isNotNull);
+      final NotificationTap? tap = NotificationTap.tryDecode(payload);
+      expect(tap?.kind, WeatherChangeKind.strongWind);
+      expect(tap?.cityId, 'geo:30.294,120.164');
+      expect(tap?.destination, NotificationDestination.home);
+    });
+
+    test('官方预警（立即弹）带 payload 且指向预警详情', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.showImmediate(
+        _change(
+          kind: WeatherChangeKind.officialAlert,
+          severity: WeatherChangeSeverity.urgent,
+          titleKey: 'changeAlertTitle',
+          bodyKey: 'changeAlertBody',
+          at: kNow,
+          valueText: '暴雨橙色预警',
+        ).letDedupe('alert:wx-001'),
+      );
+
+      final Map<Object?, Object?> raw = recorder.shownRaw.single;
+      final NotificationTap? tap = NotificationTap.tryDecode(
+        raw['payload'] as String?,
+      );
+      expect(tap?.kind, WeatherChangeKind.officialAlert);
+      expect(tap?.alertId, 'wx-001');
+      expect(tap?.title, '暴雨橙色预警');
+      expect(tap?.destination, NotificationDestination.alertDetail);
+    });
+
+    test('定时排程的官方预警（计划里是 immediate 的那条）同样带 payload', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleChangePlans(
+        _plans(<WeatherChange>[
+          _change(
+            kind: WeatherChangeKind.officialAlert,
+            severity: WeatherChangeSeverity.urgent,
+            titleKey: 'changeAlertTitle',
+            bodyKey: 'changeAlertBody',
+            at: kNow - 60,
+            valueText: '大风蓝色预警',
+          ).letDedupe('alert:wx-002'),
+        ]),
+        now: kNow,
+      );
+      final Map<Object?, Object?> raw = recorder.shownRaw.single;
+      final NotificationTap? tap = NotificationTap.tryDecode(
+        raw['payload'] as String?,
+      );
+      expect(tap?.alertId, 'wx-002');
+    });
+
+    test('每日通知带 `daily` 标记，点击后回主屏', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleDaily(
+        hour: 7,
+        minute: 30,
+        title: 't',
+        body: 'b',
+        tzName: 'Asia/Shanghai',
+      );
+      final NotificationTap? tap = NotificationTap.tryDecode(
+        recorder.zoned.single.payload,
+      );
+      expect(tap, isNotNull);
+      expect(tap!.isDaily, isTrue);
+      expect(tap.destination, NotificationDestination.home);
+    });
+  });
+
+  group('S-5 点击回调 → taps 流', () {
+    test('平台回调经解码后推一条 NotificationTap', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.init();
+      final Future<NotificationTap> received = n.taps.first;
+
+      await _simulateTap(<String, Object?>{
+        'notificationId': 2001,
+        'notificationResponseType':
+            NotificationResponseType.selectedNotification.index,
+        'payload': NotificationTap.forChange(
+          _change(kind: WeatherChangeKind.rainStarting, cityId: 'c1'),
+        ).encode(),
+      });
+
+      final NotificationTap tap = await received;
+      expect(tap.kind, WeatherChangeKind.rainStarting);
+      expect(tap.cityId, 'c1');
+    });
+
+    test('payload 坏掉 → 不推、不崩（App 停在主屏就是兜底）', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.init();
+      final List<NotificationTap> got = <NotificationTap>[];
+      final StreamSubscription<NotificationTap> sub = n.taps.listen(got.add);
+
+      await _simulateTap(<String, Object?>{
+        'notificationId': 2001,
+        'notificationResponseType':
+            NotificationResponseType.selectedNotification.index,
+        'payload': '{broken',
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(got, isEmpty);
+      await sub.cancel();
+    });
+
+    test('多个订阅者都能收到（provider 重建不会 Bad state）', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.init();
+      final Future<NotificationTap> a = n.taps.first;
+      final Future<NotificationTap> b = n.taps.first;
+
+      await _simulateTap(<String, Object?>{
+        'notificationId': 2001,
+        'notificationResponseType':
+            NotificationResponseType.selectedNotification.index,
+        'payload': '{"kind":"rainStarting","cityId":"c1"}',
+      });
+
+      expect((await a).kind, WeatherChangeKind.rainStarting);
+      expect((await b).kind, WeatherChangeKind.rainStarting);
+    });
+  });
+
+  group('S-5 冷启动取 launch details', () {
+    test('是被通知拉起 → 返回解码后的 tap', () async {
+      recorder.launchDetails = <Object?, Object?>{
+        'notificationLaunchedApp': true,
+        'notificationResponse': <Object?, Object?>{
+          'notificationId': 2001,
+          'notificationResponseType':
+              NotificationResponseType.selectedNotification.index,
+          'payload': '{"kind":"officialAlert","cityId":"c1","alertId":"wx-1"}',
+        },
+      };
+      final NotificationTap? tap = await FlutterLocalNotifier().takeLaunchTap();
+      expect(tap?.kind, WeatherChangeKind.officialAlert);
+      expect(tap?.alertId, 'wx-1');
+    });
+
+    test('不是通知拉起 → null', () async {
+      recorder.launchDetails = <Object?, Object?>{
+        'notificationLaunchedApp': false,
+      };
+      expect(await FlutterLocalNotifier().takeLaunchTap(), isNull);
+    });
+
+    test('是通知拉起但 payload 坏了 → null（不崩、不导航）', () async {
+      recorder.launchDetails = <Object?, Object?>{
+        'notificationLaunchedApp': true,
+        'notificationResponse': <Object?, Object?>{
+          'notificationId': 2001,
+          'notificationResponseType':
+              NotificationResponseType.selectedNotification.index,
+          'payload': 'not-json',
+        },
+      };
+      expect(await FlutterLocalNotifier().takeLaunchTap(), isNull);
+    });
+
+    test('平台通道异常 → null，绝不阻塞首屏', () async {
+      recorder.failLaunchDetails = true;
+      expect(await FlutterLocalNotifier().takeLaunchTap(), isNull);
+    });
+
+    test('只取一次：重复调用返回 null，避免推出两个一样的页面', () async {
+      recorder.launchDetails = <Object?, Object?>{
+        'notificationLaunchedApp': true,
+        'notificationResponse': <Object?, Object?>{
+          'notificationId': 2001,
+          'notificationResponseType':
+              NotificationResponseType.selectedNotification.index,
+          'payload': '{"kind":"rainStarting","cityId":"c1"}',
+        },
+      };
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      expect(await n.takeLaunchTap(), isNotNull);
+      expect(await n.takeLaunchTap(), isNull);
+    });
+  });
+}
+
+/// 模拟平台 → Dart 的一次点击回调（走真实的 MethodChannel 解码路径）。
+Future<void> _simulateTap(Map<String, Object?> args) async {
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .handlePlatformMessage(
+        kChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('didReceiveNotificationResponse', args),
+        ),
+        (_) {},
+      );
+}
+
+/// 给突变补一个去重键（`alert:<id>`），便于构造官方预警 payload。
+extension on WeatherChange {
+  WeatherChange letDedupe(String dedupeKey) => WeatherChange(
+    kind: kind,
+    severity: severity,
+    atEpoch: atEpoch,
+    titleKey: titleKey,
+    bodyKey: bodyKey,
+    valueText: valueText,
+    dedupeKey: dedupeKey,
+    cityId: cityId,
+  );
 }

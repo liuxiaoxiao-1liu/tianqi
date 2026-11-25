@@ -1,6 +1,9 @@
 // 测试用通知实现：记录调用、可注入权限结果，完全不触碰平台通道。
+import 'dart:async';
+
 import 'package:tianqi/data/notifications/notification_service.dart';
 import 'package:tianqi/domain/notifications/change_alert_schedule.dart';
+import 'package:tianqi/domain/notifications/notification_tap.dart';
 import 'package:tianqi/domain/policy/s02_weather_change.dart';
 
 /// 一次排程的参数快照，便于断言「07:30 / 标题 / 正文 / 时区」。
@@ -59,6 +62,8 @@ class FakeNotifier implements NotificationService {
     this.throwOnInit = false,
     this.throwOnScheduleChange = false,
     this.failIds = const <int>{},
+    this.launchTap,
+    this.throwOnLaunchTap = false,
   });
 
   /// 权限申请的结果（false = 用户拒绝）。
@@ -75,6 +80,37 @@ class FakeNotifier implements NotificationService {
 
   /// 这些 id 的「单条投递」失败（模拟某条恰好过期抛 ArgumentError）。
   Set<int> failIds;
+
+  /// 冷启动那一次点击（null = 不是通知拉起的）。
+  NotificationTap? launchTap;
+
+  /// true 时 `takeLaunchTap()` 抛错（模拟平台通道不存在）。
+  bool throwOnLaunchTap;
+
+  int launchTapCalls = 0;
+
+  /// 点击流：测试里用 [emitTap] 手推，模拟用户点通知。
+  final StreamController<NotificationTap> _tapController =
+      StreamController<NotificationTap>.broadcast();
+
+  @override
+  Stream<NotificationTap> get taps => _tapController.stream;
+
+  /// 模拟一次热点击（App 已在前台）。
+  void emitTap(NotificationTap tap) {
+    if (_tapController.isClosed) return;
+    _tapController.add(tap);
+  }
+
+  /// 释放流（测试 teardown 用；不调用也不影响断言）。
+  Future<void> closeTaps() => _tapController.close();
+
+  @override
+  Future<NotificationTap?> takeLaunchTap() async {
+    launchTapCalls++;
+    if (throwOnLaunchTap) throw StateError('no launch details');
+    return launchTap;
+  }
 
   int initCalls = 0;
   int permissionCalls = 0;

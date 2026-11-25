@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../domain/notifications/change_alert_schedule.dart';
 import '../../domain/notifications/change_message.dart';
+import '../../domain/notifications/notification_tap.dart';
 import '../../domain/policy/s02_weather_change.dart';
 import 'notification_service.dart';
 
@@ -27,6 +30,25 @@ class FlutterLocalNotifier implements NotificationService {
 
   bool _initialized = false;
 
+  /// 点击流：广播（多订阅者安全），由 [_emitTap] 推送。
+  ///
+  /// 用 `broadcast` 而不是 `StreamController()`：状态层可能重建（provider
+  /// 失效重读）导致重新订阅，单订阅流会抛 `Bad state: Stream has already
+  /// been listened to`，而通知实现是进程内单例，不能因此坏掉。
+  ///
+  /// 顺带用 `sync: false`（默认）：平台回调发生在 UI isolate 的 message 循环里，
+  /// 异步派发让「点击 → 导航」不在平台回调栈内执行，避免 Navigator 正在
+  /// 构建时被插入路由。
+  final StreamController<NotificationTap> _tapController =
+      StreamController<NotificationTap>.broadcast();
+
+  @override
+  Stream<NotificationTap> get taps => _tapController.stream;
+
+  /// 冷启动那一次点击的落点（`takeLaunchTap` 取一次后置位，避免重复导航）。
+  NotificationTap? _launchTap;
+  bool _launchTapTaken = false;
+
   /// `timezone` 数据库进程内初始化一次即可（`main.dart` 里也做了一次）。
   static bool _timeZonesReady = false;
 
@@ -45,8 +67,44 @@ class FlutterLocalNotifier implements NotificationService {
         // 任务约定：直接用启动图标作为通知小图标（官方更推荐专用 drawable）。
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
+      // S-5：点击回调。插件在 Android 13+ 上通过 launch intent 的 extra 取到
+      // payload 后回调这里，这时 App 已经在前台，直接推流给导航协调器。
+      onDidReceiveNotificationResponse: _onResponse,
     );
     _initialized = true;
+  }
+
+  /// 平台点击回调 → 解码 payload → 推流。
+  ///
+  /// 解码失败（旧版本 payload / 第三方改写）时**什么都不做**：App 已经打开，
+  /// 停在主屏就是合理的兜底，绝不能抛异常（会打断平台回调链）。
+  void _onResponse(NotificationResponse response) {
+    _emitTap(NotificationTap.tryDecode(response.payload));
+  }
+
+  /// 只在有有效点击时推一条。
+  void _emitTap(NotificationTap? tap) {
+    if (tap == null) return;
+    if (_tapController.isClosed) return;
+    _tapController.add(tap);
+  }
+
+  @override
+  Future<NotificationTap?> takeLaunchTap() async {
+    if (_launchTapTaken) return null;
+    _launchTapTaken = true;
+    // 平台渠道可能不存在（单元测试 / 桌面 / 旧系统）：任何异常都当「没有冷启动点击」。
+    try {
+      final NotificationAppLaunchDetails? details = await _plugin
+          .getNotificationAppLaunchDetails();
+      if (details == null || !details.didNotificationLaunchApp) return null;
+      _launchTap = NotificationTap.tryDecode(
+        details.notificationResponse?.payload,
+      );
+      return _launchTap;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -130,6 +188,9 @@ class FlutterLocalNotifier implements NotificationService {
       id: NotificationIds.daily,
       title: title,
       body: body,
+      // S-5：每日通知也带 payload（标记 `daily`），点击后明确回主屏；
+      // 与突变通知用一个统一的解码入口，冷启动时不必按 id 猜来源。
+      payload: NotificationTap.daily.encode(),
       scheduledDate: next,
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -185,6 +246,8 @@ class FlutterLocalNotifier implements NotificationService {
           id: plan.id,
           title: message.title,
           body: message.body,
+          // S-5：带 payload，点通知才知道该跳哪一页（纯 JSON，跨层安全）。
+          payload: NotificationTap.forChange(plan.change).encode(),
           scheduledDate: at,
           notificationDetails: _changeDetails,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -254,6 +317,8 @@ class FlutterLocalNotifier implements NotificationService {
       id: id,
       title: message.title,
       body: message.body,
+      // S-5：立即弹的这条（官方预警）同样要带 payload，否则点开只能回主屏。
+      payload: NotificationTap.forChange(change).encode(),
       notificationDetails: _changeDetails,
     );
   }

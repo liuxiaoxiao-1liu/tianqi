@@ -1,8 +1,9 @@
-/// 本地通知的抽象（P2-2 每日通知 + S-3 突变提醒）。
+/// 本地通知的抽象（P2-2 每日通知 + S-3 突变提醒 + S-5 点击跳转）。
 ///
-/// 动作分两组：
+/// 动作分三组：
 /// - 每日重复通知：初始化、申请权限、排程、取消；
-/// - 突变提醒：按计划排、按 id 撤、立即弹一条、查权限。
+/// - 突变提醒：按计划排、按 id 撤、立即弹一条、查权限；
+/// - 点击跳转：推送点击流（[taps]）、补取冷启动那一次点击（[takeLaunchTap]）。
 ///
 /// 业务内容（标题/正文）由 domain 层的纯函数生成
 /// （`domain/notifications/daily_summary.dart`、`domain/notifications/change_message.dart`），
@@ -14,6 +15,7 @@
 library;
 
 import '../../domain/notifications/change_alert_schedule.dart';
+import '../../domain/notifications/notification_tap.dart';
 import '../../domain/policy/s02_weather_change.dart';
 
 abstract class NotificationService {
@@ -65,6 +67,30 @@ abstract class NotificationService {
 
   /// 立即弹一条突变通知（官方预警这类没有提前量的事件）。
   Future<void> showImmediate(WeatherChange change);
+
+  // ---------------------------------------------------------------------------
+  // S-5 点击跳转
+  // ---------------------------------------------------------------------------
+
+  /// 用户点通知的广播流（App 已在运行时）。
+  ///
+  /// 值类型是 domain 的 [NotificationTap]（纯数据），因此 data 层不需要知道
+  /// 任何一个 UI 页面或路由——分层不会因此破口。回调在插件初始化时注册，
+  /// 一次初始化即可，之后每次点击都会推一条。
+  ///
+  /// 冷启动那一次点击**不在这里**：那时流还没有订阅者（App 正处在启动过程
+  /// 中），必须在初始化后用 [takeLaunchTap] 主动取一次。
+  Stream<NotificationTap> get taps;
+
+  /// 取出「App 是被点通知拉起来的」那一次点击（S-5 冷启动补跳转）。
+  ///
+  /// 返回 null 表示不是通知启动、没有 payload、或 payload 已损坏。
+  /// **只返回有效点击**（payload 解不出时返回 null），并且平台调用异常时
+  /// 同样返回 null 不抛——启动路径上任何异常都不能挡住首屏。
+  ///
+  /// 语义上是「取一次」：实现方负责保证重复调用不会重复触发导航
+  /// （平台侧的 launch details 本身是幂等的，这里不做额外状态）。
+  Future<NotificationTap?> takeLaunchTap();
 }
 
 /// 通知 id 与 Android 渠道常量。

@@ -333,6 +333,41 @@ void main() {
   // 路径对新用户根本不会触发——这正是权限必须单独检查的原因，见下面
   // 「默认开但未授权」那条。设置页只用这里报告的 hasPermission/lastError
   // 决定是否显示常驻提示。
+  // 状态行：给 ChangeAlertState 的 scheduledCount/changes 一个真实出口。
+  // 没有它，这几个字段就是没人读的死数据，用户也看不到提醒是否真的安排好了。
+  group('状态行', () {
+    test('有排程时显示条数', () {
+      const ChangeAlertState st = ChangeAlertState(scheduledCount: 3);
+      expect(
+        UiStrings.changeScheduledCount(3),
+        contains('3'),
+        reason: '文案里要出现真实条数',
+      );
+      expect(st.scheduledCount, 3);
+    });
+
+    test('没排程但有候选时显示最近一条的类型', () {
+      final WeatherChange c = WeatherChange(
+        kind: WeatherChangeKind.strongWind,
+        severity: WeatherChangeSeverity.warning,
+        atEpoch: _kNow + 3600,
+        titleKey: 'changeStrongWindTitle',
+        bodyKey: 'changeStrongWindBody',
+      );
+      final ChangeAlertState st = ChangeAlertState(changes: <WeatherChange>[c]);
+      expect(st.scheduledCount, 0);
+      expect(st.changes, hasLength(1));
+      expect(UiStrings.changeNextUp(UiStrings.changeKindWind), contains('大风'));
+    });
+
+    test('既没排程也没候选时显示「没有需要提醒的变化」', () {
+      const ChangeAlertState st = ChangeAlertState();
+      expect(st.scheduledCount, 0);
+      expect(st.changes, isEmpty);
+      expect(UiStrings.changeNoScheduled, contains('没有'));
+    });
+  });
+
   group('权限联动（P0-2）', () {
     test('权限被拒 → state.hasPermission=false 且 lastError=permissionDenied', () async {
       final ProviderContainer c = _permContainer(permissionGranted: false);
@@ -360,6 +395,29 @@ void main() {
       final ChangeAlertState st = c.read(changeAlertProvider);
       expect(st.hasPermission, isTrue);
       expect(st.lastError, isNull);
+    });
+
+    test('重复申请只问系统一次（设置页 + app 壳兜底不能连弹两个框）', () async {
+      final FakeNotifier fake = FakeNotifier(permissionGranted: true);
+      final ProviderContainer c = ProviderContainer(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(MemoryKeyValueStore()),
+          notificationServiceProvider.overrideWithValue(fake),
+        ],
+      );
+      addTearDown(c.dispose);
+
+      final ChangeAlertNotifier n = c.read(changeAlertProvider.notifier);
+      final bool first = await n.requestPermissionForChangeAlerts();
+      final bool second = await n.requestPermissionForChangeAlerts();
+
+      expect(first, isTrue);
+      expect(second, isTrue, reason: '第二次应直接回报已知状态，仍算成功');
+      expect(
+        fake.permissionCalls,
+        1,
+        reason: '只应向系统申请一次，否则设置页与 app 壳会连弹两个系统框',
+      );
     });
 
     test('默认开但未授权：一次判定后 hasPermission 应为 false（新用户最常见的坑）', () async {

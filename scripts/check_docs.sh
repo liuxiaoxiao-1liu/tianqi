@@ -78,11 +78,25 @@ has docs/10-第三方依赖与SDK清单.md "POST_NOTIFICATIONS" "依赖清单写
 has docs/10-第三方依赖与SDK清单.md "VIBRATE" "依赖清单写明震动权限"
 has docs/10-第三方依赖与SDK清单.md "广告|统计" "依赖清单声明无广告/统计 SDK"
 
-# 1.2.1 瘦身清理：connectivity_plus 已移除，release 合并清单里没有 ACCESS_NETWORK_STATE。
+# 1.2.1 删掉 connectivity_plus 后，合并清单里一度没有 ACCESS_NETWORK_STATE。
+# 1.3.0 加 workmanager（AndroidX WorkManager 的 NetworkType 约束）后又回来了，
+# 实测：aapt2 dump permissions app-arm64-v8a-release.apk 含 WAKE_LOCK 与 ACCESS_NETWORK_STATE。
+# 所以这里从「不该有」改成正向断言「该有，且 README 与 docs/10 都如实写了」——
+# 权限数字与商店填表必须以合并清单为准，README 少写一条同样是谎言。
 if grep "权限只有" README.md | grep -q "ACCESS_NETWORK_STATE"; then
-  bad "README 权限行仍宣称申请 ACCESS_NETWORK_STATE（该依赖已移除）"
+  ok "README 权限行如实列出 ACCESS_NETWORK_STATE（workmanager 合入）"
 else
-  ok "README 权限行与合并清单一致（无 ACCESS_NETWORK_STATE）"
+  bad "README 权限行漏了 ACCESS_NETWORK_STATE（workmanager 的 NetworkType 约束会合入它）"
+fi
+has docs/10-第三方依赖与SDK清单.md "WAKE_LOCK" "依赖清单写明后台唤醒权限"
+has docs/10-第三方依赖与SDK清单.md "ACCESS_NETWORK_STATE" "依赖清单写明网络状态权限"
+has docs/10-第三方依赖与SDK清单.md "FOREGROUND_SERVICE_SHORT_SERVICE" "依赖清单写明前台服务类型权限"
+has docs/10-第三方依赖与SDK清单.md "FOREGROUND_SERVICE_DATA_SYNC" "依赖清单说明未申请 DataSync（Play 特殊类型）"
+has docs/10-第三方依赖与SDK清单.md "workmanager" "依赖清单覆盖 workmanager"
+if grep -q "workmanager.enableDataSyncForegroundService=true" android/gradle.properties 2>/dev/null; then
+  bad "android/gradle.properties 打开了 dataSync 前台服务（Play 特殊类型，需要声明表+视频）"
+else
+  ok "未打开 dataSync 前台服务（避开 Play 特殊类型审核）"
 fi
 
 # 分区数 6 → 5（生活指数删除）后，日上限推导必须与 RequestBudget 一致。

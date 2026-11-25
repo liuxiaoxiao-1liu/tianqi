@@ -374,7 +374,19 @@ class ChangeAlertNotifier extends Notifier<ChangeAlertState> {
   ///
   /// 返回 true 表示可以继续（已授权），false 表示被拒——调用方（设置页）
   /// 应据此把开关回滚并提示。不在这里回滚设置：settings 由 UI/设置层持有。
+  /// 本进程内是否已经申请过（避免设置页与 app 壳兜底路径各弹一次系统框）。
+  ///
+  /// 不能用 `state.hasPermission` 做守卫：它默认 true 是「乐观假设」，
+  /// 用它当守卫会让**首次**申请直接被挡掉，用户永远看不到权限框。
+  bool _permissionRequested = false;
+
   Future<bool> requestPermissionForChangeAlerts() async {
+    if (_permissionRequested) {
+      // 已经问过一次：不重复弹框，直接回报当前已知的授权状态。
+      return _safeHasPermission();
+    }
+    _permissionRequested = true;
+
     final bool granted = await _service.requestPermission();
     _set(state.copyWith(hasPermission: granted, clearError: granted));
     if (!granted) {
@@ -448,9 +460,3 @@ final changeAlertProvider =
     NotifierProvider<ChangeAlertNotifier, ChangeAlertState>(
       ChangeAlertNotifier.new,
     );
-
-/// 只给测试/诊断使用的「排程计划」视图（不落任何状态）。
-List<ChangeAlertPlan> previewChangeAlerts(
-  Iterable<WeatherChange> changes, {
-  required int now,
-}) => planChangeAlerts(changes, now: now);

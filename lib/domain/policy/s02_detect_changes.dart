@@ -39,8 +39,12 @@ const double _kTempRiseThresholdC = 6.0;
 const double _kGustThresholdKmh = 50.0;
 const double _kLowVisibilityM = 1000.0;
 
-/// AQI 等级阈值：超过即为「中度污染」及以上（国标 cn-mee）。
-const int _kAqiModeratePollution = 150;
+/// AQI 等级阈值：达到即算「中度污染」及以上（国标 cn-mee）。
+///
+/// 值为 **151** 而不是 150：`q03_band.dart` 的分档是右闭区间
+/// （101–150 = 轻度污染，151–200 = 中度污染），用 150 会把「恰好 150」
+/// 的区域误报成中度污染，与本 App 自己的 AQI 卡片口径打架。
+const int _kAqiModeratePollution = 151;
 
 /// 生成文案键（domain → ui 单向依赖，这里只给 key）。
 String _titleKeyOf(WeatherChangeKind kind) => switch (kind) {
@@ -76,13 +80,20 @@ WeatherChangeSeverity _severityOf(
           ? WeatherChangeSeverity.urgent
           : WeatherChangeSeverity.warning;
     case WeatherChangeKind.rainEnding:
-      return WeatherChangeSeverity.info;
+      // 雨要停了是**有行动价值**的信息（可以出门/收伞），不该只当「知道一下」。
+      // 之前给 info，会被提醒策略丢弃，而设置页里它属于「降雨」开关——
+      // 用户关掉这个开关看不到任何差别，等于死开关。
+      return WeatherChangeSeverity.warning;
     case WeatherChangeKind.temperatureDrop:
+      // 刚过阈值（<1.5 倍）只算 info：不推送、不打扰；
+      // 幅度明显（≥1.5 倍阈值，默认 ≥7.5℃）才升到 warning 推送。
       return intensityRatio >= 1.5
           ? WeatherChangeSeverity.warning
           : WeatherChangeSeverity.info;
     case WeatherChangeKind.temperatureRise:
-      return WeatherChangeSeverity.info;
+      // 与 temperatureDrop 对齐：明显升温（默认 ≥6℃）同样值得主动提醒。
+      // 之前恒为 info 被丢弃，导致「温度变化」开关里的「升温」半边是死的。
+      return WeatherChangeSeverity.warning;
     case WeatherChangeKind.strongWind:
       return intensityRatio >= 1.4
           ? WeatherChangeSeverity.urgent

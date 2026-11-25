@@ -170,7 +170,10 @@ void main() {
       );
       final c = _first(changes, WeatherChangeKind.rainEnding);
       expect(c, isNotNull);
-      expect(c!.severity, WeatherChangeSeverity.info);
+      // 雨要停了有行动价值（可以出门/收伞），给 warning 让它真的能推送；
+      // 之前给 info 会被提醒策略丢弃，而设置页里它属于「降雨」开关——
+      // 那样关掉开关看不到任何行为差异，等于死开关。
+      expect(c!.severity, WeatherChangeSeverity.warning);
     });
 
     test('正在下雨且一直下 → 不报 rainEnding', () {
@@ -357,6 +360,59 @@ void main() {
       expect(
         _first(changes, WeatherChangeKind.airQualityWorse),
         isNull,
+      );
+    });
+  });
+
+  group('边界回归（实测踩过的坑）', () {
+    test('AQI 恰好 150 不算「转差」——150 在国标里仍是轻度污染', () {
+      // q03_band.dart 的分档是右闭区间：101–150 = 轻度，151–200 = 中度。
+      // 之前阈值用 150 且判断是 >=150，会把恰好 150 误报成中度污染。
+      final changes = _detect(
+        aqi: const AirQuality(time: kNow, cnAqi: 60),
+        aqiTrend: <AqiHourPoint>[
+          AqiHourPoint(time: kNow + 5 * 3600, cnAqi: 150),
+        ],
+      );
+      expect(
+        _first(changes, WeatherChangeKind.airQualityWorse),
+        isNull,
+        reason: '150 仍是轻度污染，不该报「空气质量转差」',
+      );
+    });
+
+    test('AQI 151 才算转差（与 q03_band 口径一致）', () {
+      final changes = _detect(
+        aqi: const AirQuality(time: kNow, cnAqi: 60),
+        aqiTrend: <AqiHourPoint>[
+          AqiHourPoint(time: kNow + 5 * 3600, cnAqi: 151),
+        ],
+      );
+      expect(_first(changes, WeatherChangeKind.airQualityWorse), isNotNull);
+    });
+
+    test('雨将停与明显升温不再是 info —— 否则设置里的开关等于死开关', () {
+      // 这两类在设置页分别属于「降雨」和「温度变化」开关。
+      // 若恒为 info 会被 notifiableChanges 丢弃，用户关/开开关看不到任何差别。
+      final rainEnding = _detect(
+        minutely: _minutely(wetFromIndex: 0, wetToIndex: 2),
+      );
+      final re = _first(rainEnding, WeatherChangeKind.rainEnding);
+      expect(re, isNotNull);
+      expect(
+        re!.severity.index,
+        greaterThanOrEqualTo(WeatherChangeSeverity.warning.index),
+        reason: '必须达到 warning 才会真的推送',
+      );
+
+      final f = _forecast(
+        hourly: <HourPoint>[_hour(offsetSec: 3600, tempC: 27)],
+      );
+      final rise = _first(_detect(forecast: f), WeatherChangeKind.temperatureRise);
+      expect(rise, isNotNull);
+      expect(
+        rise!.severity.index,
+        greaterThanOrEqualTo(WeatherChangeSeverity.warning.index),
       );
     });
   });

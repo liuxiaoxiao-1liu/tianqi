@@ -143,6 +143,9 @@ abstract final class UiStrings {
   static const String changeKindsTitle = '提醒哪些变化';
   static const String changePermissionDenied = '未授予通知权限，天气提醒不会弹出。请在系统设置中允许通知。';
   static const String changePermissionHint = '系统通知权限未开启，提醒不会显示。';
+  static String changeScheduledCount(int n) => '已安排 $n 条提醒';
+  static const String changeNoScheduled = '当前没有需要提醒的变化';
+  static String changeNextUp(String title) => '最近一条：$title';
 
   static const String changeRainStartingTitle = '要下雨了';
   static const String changeRainStartingBody = '预计很快开始下雨，记得带伞。';

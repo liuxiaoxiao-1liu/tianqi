@@ -334,6 +334,11 @@ class SettingsScreen extends ConsumerWidget {
                             _setChangeKindGroup(notifier, entry, value)
                       : null,
                 ),
+              // 让 state 里那几个字段（scheduledCount / changes / lastError）
+              // 真的有出口：否则排程成功与否用户完全看不见，
+              // 而这几个字段会变成没人读的死数据。
+              if (settings.changeAlertsEnabled && changeAlerts.hasPermission)
+                _ChangeAlertStatusRow(state: changeAlerts),
             ],
           ),
           _SettingsSection(
@@ -519,4 +524,69 @@ class AboutEntryTile extends StatelessWidget {
           .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
     );
   }
+}
+
+/// 「天气提醒」区的状态行：告诉用户当前排了几条、最近一条是什么。
+///
+/// 存在的意义是给 `ChangeAlertState` 的 scheduledCount / changes 一个真实出口——
+/// 没有它，「提醒是否真的安排好了」对用户完全不可见。
+class _ChangeAlertStatusRow extends StatelessWidget {
+  const _ChangeAlertStatusRow({required this.state});
+
+  final ChangeAlertState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = theme.colorScheme.onSurfaceVariant;
+
+    final List<WeatherChange> upcoming = state.changes;
+    final String text;
+    if (state.scheduledCount > 0) {
+      text = UiStrings.changeScheduledCount(state.scheduledCount);
+    } else if (upcoming.isNotEmpty) {
+      final WeatherChange first = upcoming.first;
+      text = UiStrings.changeNextUp(_kindLabelOf(first.kind));
+    } else {
+      text = UiStrings.changeNoScheduled;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: UiSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            state.scheduledCount > 0
+                ? Icons.alarm_on_outlined
+                : Icons.alarm_off_outlined,
+            size: 16,
+            color: state.scheduledCount > 0
+                ? theme.colorScheme.primary
+                : secondary,
+          ),
+          const SizedBox(width: UiSpacing.xs),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.labelSmall?.copyWith(color: secondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 突变类型的中文名（与设置页分组标签保持一致）。
+  String _kindLabelOf(WeatherChangeKind kind) => switch (kind) {
+    WeatherChangeKind.rainStarting || WeatherChangeKind.rainEnding =>
+      UiStrings.changeKindRain,
+    WeatherChangeKind.temperatureDrop || WeatherChangeKind.temperatureRise =>
+      UiStrings.changeKindTemperature,
+    WeatherChangeKind.strongWind => UiStrings.changeKindWind,
+    WeatherChangeKind.lowVisibility => UiStrings.changeKindVisibility,
+    WeatherChangeKind.airQualityWorse =>
+      UiStrings.changeKindAqi,
+    WeatherChangeKind.officialAlert => UiStrings.changeKindAlert,
+  };
 }

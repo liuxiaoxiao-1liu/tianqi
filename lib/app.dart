@@ -7,6 +7,7 @@ import 'domain/models/settings.dart';
 import 'domain/policy/s02_weather_change.dart';
 import 'domain/view/view_data.dart';
 import 'domain/widgets/home_widget_data.dart';
+import 'state/alert_poll_notifier.dart';
 import 'state/change_alert_notifier.dart';
 import 'state/notification_notifier.dart';
 import 'state/providers.dart';
@@ -15,6 +16,7 @@ import 'state/weather_notifier.dart';
 import 'ui/layout/u06_text_scale.dart';
 import 'ui/material.dart';
 import 'ui/navigation/app_route_observer.dart';
+import 'ui/navigation/notification_tap_bridge.dart';
 import 'ui/screens/consent_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/strings.dart';
@@ -143,6 +145,10 @@ class _HomeShell extends ConsumerWidget {
     // 初始化通知状态：本地已开启时重排一次（重启/换设备后恢复；插件自带 boot receiver）。
     ref.watch(notificationProvider.select((NotificationState s) => s.isLoaded));
 
+    // S-6：初始化后台轮询的注册状态。build() 里会按当前设置同步一次
+    // （用户上次可能已经关掉了提醒，进程重启后要把周期任务撤掉）。
+    ref.watch(alertPollProvider.select((AlertPollState s) => s.isLoaded));
+
     // 天气刷新成功（view 变化）→ 用最新数据覆盖每日通知内容；开关关闭时状态层直接忽略。
     // P2-3：同一次变化也同步到桌面小组件（只写城市/温度/天气文案，不含坐标）。
     ref.listen<WeatherState>(weatherStateProvider, (
@@ -191,9 +197,25 @@ class _HomeShell extends ConsumerWidget {
             .read(changeAlertProvider.notifier)
             .onWeatherUpdated(ref.read(weatherStateProvider)),
       );
+
+      // S-6：开关（总开关或「灾害预警」分类）变化 → 注册/取消后台周期任务。
+      // 只在这两个设置真变时调，纯粹比较敏感度不会白打一次平台通道。
+      final bool pollChanged =
+          previous.changeAlertsEnabled != next.changeAlertsEnabled ||
+          previous.disabledChangeKinds.contains(
+                WeatherChangeKind.officialAlert,
+              ) !=
+              next.disabledChangeKinds.contains(
+                WeatherChangeKind.officialAlert,
+              );
+      if (pollChanged) {
+        unawaited(ref.read(alertPollProvider.notifier).syncWith(next));
+      }
     });
 
-    return const HomeScreen();
+    // S-5：包一层导航桥。点通知（热点击或冷启动补取）后由它执行跳转，
+    // 主屏本身不需要知道通知的存在。
+    return const NotificationTapBridge(child: HomeScreen());
   }
 
   /// 打开突变提醒：先要权限，被拒就回滚开关。
