@@ -37,9 +37,10 @@
 - 算法/交互编号是**全局唯一**的，不能复用：`U-01…U-10` 已排满
   （U-08 = 列表错峰动画 `lib/ui/motion/u08_stagger.dart`，不是布局；U-10 = 大屏双列），
   `L-01…L-09` 已排满（L-09 = 城市分组）。下一个 UI 号从 U-11 起，搜索类从 L-10 起。
-- 加文件/加测试会**直接让 `scripts/check_docs.sh` 失败**：它断言 `docs/06` 里的
-  「lib/ N 个 Dart 文件」（实际 `find lib -name '*.dart'`）与「N 个测试文件」
-  （实际 `find test -name '*_test.dart'`）。改完必须同步 docs/06 第 14–15 行。
+- 加文件/加测试会**直接让 `scripts/check_docs.sh` 失败**：它断言 `docs/06 §1 交付概览`
+  里的「lib/ N 个 Dart 文件」（实际 `find lib -name '*.dart'`）与「N 个测试文件」
+  （实际 `find test -name '*_test.dart'`）。改完同步那一行即可。
+  **别写行号**——这段以前写的是「第 14–15 行」，文档一动就失效了，按小节定位。
 
 ## 隐私相关（改动前必读）
 
