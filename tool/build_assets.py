@@ -31,7 +31,7 @@ import math
 import os
 import sys
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "design", "source")
@@ -96,6 +96,35 @@ def _night_dim(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
     return tuple(c * (1 - a) + c * (m[i] / 255.0) * a for i, c in enumerate(rgb))
 
 
+# 天体的**人工标定**位置（归一化坐标）。
+#
+# 为什么不用自动检测：三种算法都试过，都不靠谱，记录在案免得重犯——
+#
+# 1. **取最亮像素**：晴夜里月亮峰值只有 233/255，满天星里有更亮的单点，
+#    会锁到一颗星上；晴昼最亮处是横跨 48% 宽的地平线霞光，不是太阳。
+# 2. **亮度分位重心**：晴昼的重心落在云的暗部（实测该点亮度仅 116/255），
+#    画出的光晕被云挡住，等于没画。
+# 3. **连通域 + 面积判据**（原始分辨率 + 6 次膨胀补弯月缺口）：
+#    月亮能找对（0.543, 0.274，59×56 的块），但晴昼会误判到左边缘的云，
+#    而且纯 Python 膨胀要跑 47 秒——对一条构建命令来说太慢。
+#
+# 最后选了最土但最靠谱的办法：**看图填表**。填之前用
+# `python3 tool/build_assets.py glowcheck` 把标定位置画到图上核对。
+#
+# 只填**真的存在天体**的素材。晴昼这张是日落暖光、没有太阳，就不填——
+# 凭空造一个太阳比不画更糟。
+GLOW_POINTS: dict[str, tuple[float, float, float]] = {
+    # 晴夜：弯月，实测在 1280×2773 的 (695, 760) 附近，是画面里唯一的天体。
+    "assets/scenes/02_clear_night.webp": (0.543, 0.274, 0.86),
+}
+
+
+def _glow_point(path: str) -> tuple[float, float, float] | None:
+    """取某张素材的天体位置（来自 [GLOW_POINTS] 人工标定）。"""
+    rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+    return GLOW_POINTS.get(rel)
+
+
 def pack() -> int:
     missing = 0
     for kind, width, quality in (
@@ -141,6 +170,8 @@ def palette() -> int:
         night = _night_dim(band)
         night_l = _rel_luminance(night)
         rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        glow = _glow_point(path)
+        glow_x, glow_y, glow_s = glow if glow else (-1.0, -1.0, 0.0)
         w_ratio = _contrast(WHITE_L, band_l)
         i_ratio = _contrast(INK_L, band_l)
         wn_ratio = _contrast(WHITE_L, night_l)
@@ -150,6 +181,7 @@ def palette() -> int:
             "    inkBandNight: {cn},\n"
             "    dayWhiteContrast: {dw:.2f}, dayInkContrast: {di:.2f},"
             " nightWhiteContrast: {nw:.2f},\n"
+            "    glowX: {gx:.4f}, glowY: {gy:.4f}, glowStrength: {gs:.4f},\n"
             "  ),".format(
                 rel=rel,
                 w=im.width,
@@ -159,6 +191,9 @@ def palette() -> int:
                 dw=w_ratio,
                 di=i_ratio,
                 nw=wn_ratio,
+                gx=glow_x,
+                gy=glow_y,
+                gs=glow_s,
             )
         )
         print(
@@ -182,6 +217,9 @@ class ArtPalette {{
     required this.dayWhiteContrast,
     required this.dayInkContrast,
     required this.nightWhiteContrast,
+    this.glowX = -1,
+    this.glowY = -1,
+    this.glowStrength = 0,
   }});
 
   final int width;
@@ -197,6 +235,18 @@ class ArtPalette {{
   final double dayWhiteContrast;
   final double dayInkContrast;
   final double nightWhiteContrast;
+
+  /// 图片里最亮高光的**归一化**坐标（0..1）与强度（0..1）。
+  ///
+  /// `glowX < 0` 表示这张图没有像样的高光（阴雨/雾天）。用途是晴天的日晕
+  /// 与晴夜的月晕；只在 `SceneChapter.clear` 上生效——雨夜的高光往往是街灯，
+  /// 画成月晕会很假（实测 08_rain_night 的高光在 y=0.96，就是地面反光）。
+  final double glowX;
+  final double glowY;
+  final double glowStrength;
+
+  /// 是否有可用的高光点。
+  bool get hasGlow => glowX >= 0 && glowStrength > 0;
 }}
 
 /// 路径 → 配色。缺条目时界面退回渐变估算（不会崩）。
@@ -246,14 +296,48 @@ def verify() -> int:
     return 0 if bad == 0 else 1
 
 
+def glowcheck() -> int:
+    """把 GLOW_POINTS 的标定位置画成十字，输出到 /tmp 供肉眼核对。
+
+    这就是替代「自动检测」的那一步：机器找不可靠，就让人一眼确认。
+    用法：python3 tool/build_assets.py glowcheck && open /tmp/glowcheck-*.png
+    """
+    if not GLOW_POINTS:
+        print("  GLOW_POINTS 为空：目前没有素材标定天体位置")
+        return 0
+    for rel, (gx, gy, _s) in sorted(GLOW_POINTS.items()):
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            _warn(f"标定了但素材不存在：{rel}")
+            continue
+        im = _open_any(path).convert("RGB")
+        w, h = im.size
+        draw = ImageDraw.Draw(im)
+        cx, cy = int(w * gx), int(h * gy)
+        r = 70
+        draw.line([(cx - r, cy), (cx + r, cy)], fill=(255, 60, 60), width=4)
+        draw.line([(cx, cy - r), (cx, cy + r)], fill=(255, 60, 60), width=4)
+        draw.ellipse(
+            [cx - r * 2, cy - r * 2, cx + r * 2, cy + r * 2],
+            outline=(255, 60, 60),
+            width=3,
+        )
+        out = "/tmp/glowcheck-" + os.path.basename(rel).replace(".webp", ".png")
+        im.save(out)
+        print(f"  {rel}  →  {out}  (标定 {gx:.3f},{gy:.3f})")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["pack", "palette", "all", "verify"])
+    ap.add_argument("action", choices=["pack", "palette", "all", "verify", "glowcheck"])
     args = ap.parse_args()
     if args.action in ("pack", "all"):
         pack()
     if args.action in ("palette", "all"):
         palette()
+    if args.action == "glowcheck":
+        return glowcheck()
     if args.action in ("verify", "all"):
         return verify()
     return 0

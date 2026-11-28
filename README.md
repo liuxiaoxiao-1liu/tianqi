@@ -2,13 +2,35 @@
 
 按 `docs/` 下设计文档实现的 Android 天气 App：**63 条在用算法**（v1.0 基线 71 条；S-01/S-03/S-05/S-08 四条单源下无调用者的路由算法按 P4-1 移除，S-04/C-10/U-07/W-15 四条在 1.2.1 瘦身中随死代码删除；另有 U-10 大屏响应式、L-09 城市分组两条 v1.2 扩展编号，不计入基线），Flutter 3.50 / Dart 3.14，本地优先、无账号、无广告、无遥测。
 
-**状态（2026-11-21）**：版本 1.2.1+4。上架阻断项已落地——正式签名（自有证书）、包名
+**状态（2026-11-28）**：版本 **1.7.0+10**。上架阻断项已落地——正式签名（自有证书）、包名
 `com.qinglan.weather`、应用更名「晴岚天气」+ 自有图标、首启隐私同意与独立隐私政策页、
-关闭系统云备份、依赖合规清单、API Key 转发层（代码与部署模板就绪）；P1 的 7 个功能缺陷
+关闭系统云备份、依赖合规清单、API Key 改为和风官方「Android 应用限制」（绑定包名 + 签名
+SHA-1，Key 即使被提取也无法在别人的 APK 里使用；转发层方案已停用，见 [docs/11](docs/11-API转发层.md)）；P1 的 7 个功能缺陷
 （停刷/死开关/定位城市名/列表温度/数据丢失加固/预报天数固定 7 天）已修并有验收测试；新增搜索页「附近城市 / 最近搜索」、天气卡片分享、诊断包导出、AQI 24 小时趋势、每日天气通知、桌面小组件（4×2 / 2×2）与跟随系统的深色主题。
 **v1.2.1 瘦身清理**：删掉对用户无意义的「数据预算」滑块与成本降频提示、重复的 LIVE 绿点与湿度、生活指数卡片（今日建议已覆盖）、空邮箱反馈入口与内部算法索引文案；同时清掉 4 个无调用的算法文件、1 个无引用的省略号算法和 2 个无用依赖（APK 不再申请 `ACCESS_NETWORK_STATE`）。
 逐项状态见 [docs/07](docs/07-发布待办清单.md)（未完成项 + 决策 + 全项索引）；仍未做的是需要外部账号/真机或属于新功能的部分
-（备案与商用授权、灾害预警推送、TalkBack 实测、多网络实测、匿名崩溃上报）。
+（备案与商用授权、服务端推送、TalkBack 实测、多网络实测）。
+
+**v1.5.0 可靠性补强（2026-11-26）**——按「三轮代码审查 + 社区方案调研」修掉一批
+「纯函数写好了、生产没接上」的隐患：请求预算改为**跨重启持久化**（日界改东八区当地日、
+月界改自然月，此前杀进程重开计数归零）；C-11 的**低电量降频**与**网络恢复重试**终于有数据源
+（走原生通道，零新增依赖）；新增**三层全局错误捕获**写入本机环形缓冲（不上传，随诊断包导出）；
+设置页新增「让提醒更可靠」——检测电池优化/后台限制并一键跳到对应系统页面（这是「杀后台后
+收不到通知」的真因，任何插件都绕不过厂商电池管理）；提醒提前量下限抬到 15 分钟（原来 5/10
+分钟比 inexact 闹钟的系统抖动还短）；缓存写入改为原子顺序并清理孤儿条目。
+
+**v1.6.0 首启权限引导（2026-11-26）**——隐私同意之后加一页权限引导，把三个**会真正弹系统框**
+的权限一次性走完（通知 → 定位 → 电池优化），每项写明用途、可「稍后再说」，三项全允许则自动进主屏。
+项目共 12 条权限，另外 8 条（`INTERNET`/`ACCESS_NETWORK_STATE`/`VIBRATE`/`WAKE_LOCK`/
+`RECEIVE_BOOT_COMPLETED`/`FOREGROUND_SERVICE` 等）是 Android 的普通权限，安装即授予、**系统不提供
+任何弹框 API**，页面底部如实说明而不是假装「全都问过了」。老用户升级不会突然被塞这一页（无标记 = 已走过），
+需要补开时走设置页「让提醒更可靠」。
+
+**v1.7.0 场景动起来（2026-11-28）**——背景图 40 秒一个周期在 1.00↔1.03 之间呼吸缩放（Ken Burns），
+晴夜叠 90 颗程序化星空 + 每 20–44 秒一颗流星，晴天在真实高光位置画一圈缓慢呼吸的光晕。
+补齐「多云夜景」「白天雷暴」两张素材后 **6 章节 × 昼夜 = 12 格全部有真图**，不再有「白天图压暗当夜景」。
+帧率分档（雨/雪/雾/雷 30fps、晴/多云 8fps）——此前 Ticker 跟随 vsync 实际跑满 60/120fps，纯属白烧电。
+顺带修掉 v1.1 遗留的一个缺陷：视差被错误地与逐帧动画绑死，导致最常看的晴/多云反而没有视差。
 
 **v1.1 新增：写实场景背景**——主屏背景是 6 个天气章节 × 昼夜的实拍感整图 + 雨/雪/雾/雷叠加层，
 章节与浓度由已采集数据驱动（降水量、湿度、风向、昼夜）；前景明暗由素材「顶部文字区」的平均色算对比度
@@ -61,14 +83,19 @@ flutter test integration_test  # 端到端（需真机/模拟器，CI 不跑）
 scripts/build_release.sh   # release APK，按 ABI 拆分（E-01），自动读取 tool/qweather.env
 ```
 
-发布构建（P0-7：Key 不进 APK，需先按 [docs/11](docs/11-API转发层.md) 部署转发层）：
+发布构建（P0-7：Key 用和风「Android 应用限制」保护，**不需要服务器**）：
 
 ```bash
-cp tool/qweather.env.example tool/qweather.env     # 填 QWEATHER_HOST
-QWEATHER_PROXY=https://<你的-worker>.workers.dev scripts/build_release.sh
+cp tool/qweather.env.example tool/qweather.env     # 填 QWEATHER_HOST + QWEATHER_KEY
+scripts/build_release.sh                           # 自动 source tool/qweather.env
 ```
 
-签名凭据放 `android/key.properties`（不入库）；缺失时 release 会回落到 debug 签名并告警。
+Key 会被编译进 `libapp.so`，但和风控制台已按**包名 + 签名证书 SHA-1** 做了白名单：请求头
+`X-Android-Package-Name` / `X-Android-Cert` 不匹配就拒绝，所以别人提取出 Key 装进自己的 APK 也用不了。
+（历史备份方案「API 转发层」已停用，见 [docs/11](docs/11-API转发层.md)。）
+
+签名凭据放 `android/key.properties`（不入库）；`scripts/build_release.sh` 缺它会直接失败，
+不静默回落到 debug 签名（裸 `flutter build apk --release` 才会回落并告警）。
 
 ## 素材管线（写实背景）
 
@@ -123,7 +150,7 @@ lib/
 | 接入版本 | 天气/空气质量/预警用 **v1**（字段带单位与概率），分钟级用 **v7**（`/v7/minutely/5m`），城市搜索用 **GeoAPI v2** |
 | 能力位 | forecast/hourly/daily/minutely/alert/aqiCn/geocode 全部实现；预警/官方 AQI 不再降级 |
 | 署名 | 设置页/关于页按《注明来源》条款标注和风天气并附链接；预警保留原始发布机构与时间 |
-| 隐私 | 权限只有 `INTERNET` / `ACCESS_COARSE_LOCATION`（大致）/ `ACCESS_FINE_LOCATION`（精确，可选）/ `POST_NOTIFICATIONS`（开通知才申请）/ `RECEIVE_BOOT_COMPLETED` / `VIBRATE` / `WAKE_LOCK` + `ACCESS_NETWORK_STATE` + `FOREGROUND_SERVICE(_SHORT_SERVICE)`（后四条随后台预警轮询的 `workmanager` 合入，均为普通权限；没有后台位置、没有精确闹钟）；坐标只保存在本机（缓存快照 + `location:lastKnown` 48h，过期即删），**不上传、不参与系统云备份**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（2026-11-16 修正；权限以 `docs/10` 与 release 合并清单为准） |
+| 隐私 | 权限只有 `INTERNET` / `ACCESS_COARSE_LOCATION`（大致）/ `ACCESS_FINE_LOCATION`（精确，可选）/ `POST_NOTIFICATIONS`（开通知才申请）/ `RECEIVE_BOOT_COMPLETED` / `VIBRATE` / `WAKE_LOCK` + `ACCESS_NETWORK_STATE` + `FOREGROUND_SERVICE(_SHORT_SERVICE)`（其中 `ACCESS_NETWORK_STATE` 自 1.5.0 起由本应用 manifest 显式声明——C-11 读连通性要用；其余随后台预警轮询的 `workmanager` 合入。均为普通权限，安装即授予；没有后台位置、没有精确闹钟）；坐标只保存在本机（缓存快照 + `location:lastKnown` 48h，过期即删），**不上传、不参与系统云备份**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（2026-11-16 修正；权限以 `docs/10` 与 release 合并清单为准） |
 | 地理数据红线 | 不做本地城市库/索引（05 §9）；搜索只按用户查询实时请求，L-07 缓存 ≤50 条 |
 
 > ⚠️ 和风免费额度 5 万次/月，但**一轮刷新约 7 次 HTTP**（预报拆 3 个端点 + 预警 + AQI + AQI 趋势 + 分钟级）→ 1,000 DAU 的月成本需按实际轮次估算，刷新间隔调档见 `docs/05` §5.2b。

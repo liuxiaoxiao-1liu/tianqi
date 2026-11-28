@@ -52,8 +52,39 @@ const int kSceneDecodeWidthPx = 1080;
 /// 叠加层解码宽度（px）：叠加层是低频噪声，画大一点也不会糊。
 const int kOverlayDecodeWidthPx = 810;
 
-/// 叠加层动画帧率（fog/rain/snow/thunder 才跑，晴/多云是静态图）。
+/// 场景逐帧绘制目标帧率。
+///
+/// **这是硬上限，不是建议值**：`Ticker` 跟随 vsync，60Hz 屏会跑到 60fps、
+/// 120Hz 屏会跑到 120fps，比设计值高 2–4 倍。`scene_background.dart` 的
+/// `_onTick` 按本值节流，低端机上的掉帧主要来自这里。
+/// 只对「需要逐帧」的章节生效：雨/雪/雾/雷，以及带 Ken Burns 的静默缓推。
 const double kSceneAnimationFps = 30;
+
+/// 两帧之间的最小间隔（微秒）。由 [kSceneAnimationFps] 推导，供 Ticker 节流用。
+/// 用字面量而不是 `round()`：const 表达式不允许调用方法。
+const int kSceneFrameIntervalUs = 33333;
+
+/// 只有缓推（无叠加层）时的帧率。
+///
+/// 晴/多云没有雨雪要滚，唯一的变化是 40 秒一轮的缓慢缩放——这种变化在
+/// 8fps 下看起来和 30fps 完全一样（每帧只挪 1/320 画面），而功耗只有 1/4。
+/// 这一条是「让晴天也有呼吸感」不牺牲续航的关键。
+const double kSceneKenBurnsFps = 8;
+
+/// 缓推帧间隔（微秒）。
+const int kSceneKenBurnsIntervalUs = 125000;
+
+/// Ken Burns 缓推周期（秒）：一整轮「放大 → 回到起点」的时长。
+///
+/// 取 40 秒：慢到不像动画（不会让人盯着看），快到能察觉画面在呼吸。
+/// 周期与天气数据刷新无关，纯视觉，因此不需要可注入时钟。
+const double kSceneKenBurnsPeriodS = 40;
+
+/// Ken Burns 放大量（相对基准缩放）。
+///
+/// 上限由 `kSceneOverscan`（1.06）决定：缓推把画面放大到 `1 + 0.03 = 1.03`，
+/// 仍在过扫余量内，所以**不会露出边缘**。改大这个值必须同步加大 overscan。
+const double kSceneKenBurnsZoom = 0.03;
 
 /// 场景交叉淡化时长（ms）：章节或昼夜切换时新旧素材叠化。
 const int kSceneFadeMs = 350;

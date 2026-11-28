@@ -11,6 +11,7 @@ import '../../core/random.dart';
 import '../material.dart';
 import '../u05_budget.dart';
 import 'art_book.dart';
+import 'scene_atmosphere.dart';
 import 'scene_types.dart';
 
 class ScenePainter extends CustomPainter {
@@ -18,9 +19,13 @@ class ScenePainter extends CustomPainter {
     required Listenable repaint,
     required this.controller,
     this.alignment = Alignment.center,
+    this.reduceMotion = false,
   }) : super(repaint: repaint);
 
   final SceneController controller;
+
+  /// 系统「减少动态效果」：星空/光晕降级成静止，不闪烁、不呼吸。
+  final bool reduceMotion;
 
   /// 素材的裁切基准：整屏用居中；二级页只有顶部一条（156dp）时用 [Alignment.topCenter]，
   /// 这样它看起来就是同一张照片的上沿，而不是照片中段被放大的一段。
@@ -59,11 +64,12 @@ class ScenePainter extends CustomPainter {
         prev != null && prevImg != null && prev.scenePath != cur.scenePath;
 
     // 旧画面垫底 → 新画面按进度叠上来（同路径的昼夜切换不重复画整图）。
+    Rect? curRect;
     if (crossFade) {
       _paintPhoto(canvas, size, prevImg, alpha: 1, tx: tx, ty: ty);
-      _paintPhoto(canvas, size, curImg, alpha: t, tx: tx, ty: ty);
+      curRect = _paintPhoto(canvas, size, curImg, alpha: t, tx: tx, ty: ty);
     } else {
-      _paintPhoto(canvas, size, curImg, alpha: 1, tx: tx, ty: ty);
+      curRect = _paintPhoto(canvas, size, curImg, alpha: 1, tx: tx, ty: ty);
     }
 
     // 夜间压暗：只有「没有夜景素材」的章节需要，且随过渡插值（多云日→夜不再突兀变黑）。
@@ -84,6 +90,19 @@ class ScenePainter extends CustomPainter {
       _paintOverlayLayer(canvas, size, cur, alphaScale: t);
     } else {
       _paintOverlayLayer(canvas, size, cur, alphaScale: 1);
+    }
+
+    // 氛围层（星空/流星/日月光晕）：画在整图之上、暗角之下。
+    // 传入 curRect 让它跟着视差与缓推一起动，而不是浮在屏幕上像贴纸。
+    if (curRect != null && !crossFade) {
+      paintAtmosphere(
+        canvas,
+        size,
+        input: cur,
+        target: curRect,
+        time: controller.time,
+        reduceMotion: reduceMotion,
+      );
     }
 
     final double nightFrom = _nightOf(prev);
@@ -112,7 +131,8 @@ class ScenePainter extends CustomPainter {
   static double _nightOf(SceneInput? input) =>
       input != null && input.night ? 1 : 0;
 
-  void _paintPhoto(
+  /// 画整图，返回它实际落到的矩形（供氛围层贴合，返回 null 表示没画）。
+  Rect? _paintPhoto(
     Canvas canvas,
     Size size,
     ui.Image scene, {
@@ -120,14 +140,17 @@ class ScenePainter extends CustomPainter {
     required double ty,
     double alpha = 1,
   }) {
-    if (alpha <= 0.001) return;
+    if (alpha <= 0.001) return null;
     canvas.drawRect(
       Offset.zero & size,
       Paint()..color = const Color(0xFF05080E),
     );
+    // Ken Burns 缓推：40 秒一个周期，缩放在 1.00 ↔ 1.03 之间呼吸。
+    final double zoom = kenBurnsZoomAt(controller.time);
     final double k =
         math.max(size.width / scene.width, size.height / scene.height) *
-        kSceneOverscan;
+        kSceneOverscan *
+        zoom;
     final double w = scene.width * k;
     final double h = scene.height * k;
     final Offset shift = Offset(
@@ -138,14 +161,16 @@ class ScenePainter extends CustomPainter {
       (size.width - w) / 2 + shift.dx,
       (size.height - h) * (alignment.y + 1) / 2 + shift.dy,
     );
+    final Rect dest = topLeft & Size(w, h);
     canvas.drawImageRect(
       scene,
       Rect.fromLTWH(0, 0, scene.width.toDouble(), scene.height.toDouble()),
-      topLeft & Size(w, h),
+      dest,
       Paint()
         ..filterQuality = FilterQuality.medium
         ..color = Colors.white.withValues(alpha: alpha),
     );
+    return dest;
   }
 
   void _paintOverlayLayer(

@@ -67,32 +67,42 @@ void main() {
       }
     });
 
-    test('有夜景素材的章节夜里用夜景图，其余复用白天图', () {
+    test('每个章节夜里都用专属夜景图（v1.7 起 12 格全真图）', () {
       expect(scenePathFor(SceneChapter.clear, true), contains('night'));
       expect(scenePathFor(SceneChapter.clear, false), contains('01_clear_day'));
-      // 多云没有夜景素材：夜里仍是白天图，靠压暗。
-      expect(
-        scenePathFor(SceneChapter.cloudy, true),
-        scenePathFor(SceneChapter.cloudy, false),
-      );
+      // v1.7：多云补了 11_cloudy_night，不再复用白天图压暗。
+      expect(scenePathFor(SceneChapter.cloudy, true), contains('11_cloudy_night'));
+      expect(scenePathFor(SceneChapter.cloudy, false), contains('03_cloudy'));
+      for (final chapter in SceneChapter.values) {
+        expect(
+          scenePathFor(chapter, true),
+          isNot(scenePathFor(chapter, false)),
+          reason: '${chapter.name} 的昼夜不该是同一张图',
+        );
+      }
     });
 
-    test('雷暴有独立夜景素材，白天用雨景 + 闪电叠加层', () {
+    test('雷暴昼夜都有专属素材（v1.7 起不再借用雨景）', () {
       expect(sceneIsNightArt(scenePathFor(SceneChapter.thunder, true)), isTrue);
+      expect(scenePathFor(SceneChapter.thunder, false), contains('12_thunder_day'));
       expect(
         scenePathFor(SceneChapter.thunder, false),
-        scenePathFor(SceneChapter.rain, false),
-        reason: '没有白天雷暴图，白天用雨景',
+        isNot(scenePathFor(SceneChapter.rain, false)),
+        reason: 'v1.7 有专属白天雷暴图了',
       );
       expect(overlayPathFor(SceneChapter.thunder), contains('lightning'));
       expect(sceneNeedsNightDim(SceneChapter.thunder), isFalse);
     });
 
-    test('只有多云需要夜间压暗（不会把夜景图再压一遍）', () {
+    test('v1.7 起没有任何章节需要夜间压暗（12 格全有真夜景图）', () {
       final List<SceneChapter> needsDim = SceneChapter.values
           .where(sceneNeedsNightDim)
           .toList();
-      expect(needsDim, <SceneChapter>[SceneChapter.cloudy]);
+      expect(
+        needsDim,
+        isEmpty,
+        reason: '压暗逻辑保留作兜底，但当前素材已经不需要它了',
+      );
     });
 
     test('叠加层只覆盖雨/雪/雾/雷，晴和多云没有', () {
@@ -290,6 +300,93 @@ void main() {
           reason: '${entry.key} 源图比解码宽度还小，会被拉糊',
         );
       }
+    });
+  });
+
+  group('Ken Burns 缓推（0.1.7 新增）', () {
+    test('t=0 在最远（1.00），半周期放到最大，整周期回到 1.00', () {
+      expect(kenBurnsZoomAt(0), closeTo(1.0, 1e-9));
+      expect(
+        kenBurnsZoomAt(kSceneKenBurnsPeriodS / 2),
+        closeTo(1 + kSceneKenBurnsZoom, 1e-9),
+      );
+      expect(
+        kenBurnsZoomAt(kSceneKenBurnsPeriodS),
+        closeTo(1.0, 1e-9),
+        reason: '整周期必须回到起点，否则每轮会累积偏移',
+      );
+    });
+
+    test('放大量始终不超过 overscan 余量（否则会露黑边）', () {
+      for (double t = 0; t <= kSceneKenBurnsPeriodS; t += 0.5) {
+        final double zoom = kenBurnsZoomAt(t);
+        expect(zoom, greaterThanOrEqualTo(1.0));
+        expect(
+          zoom,
+          lessThan(kSceneOverscan),
+          reason: 't=$t 时 zoom=$zoom 超出 overscan=$kSceneOverscan，画面会露边',
+        );
+      }
+    });
+
+    test('缓推是连续的：相邻采样不会跳变', () {
+      double prev = kenBurnsZoomAt(0);
+      for (double t = 0.1; t <= kSceneKenBurnsPeriodS; t += 0.1) {
+        final double cur = kenBurnsZoomAt(t);
+        expect(
+          (cur - prev).abs(),
+          lessThan(0.005),
+          reason: 't=$t 处跳变 ${(cur - prev).abs()}，看起来会一顿一顿',
+        );
+        prev = cur;
+      }
+    });
+  });
+
+  group('帧率档位与节流（0.1.7 新增）', () {
+    test('雨/雪/雾/雷用 30fps 档，晴/多云用 8fps 档', () {
+      for (final c in <SceneChapter>[
+        SceneChapter.rain,
+        SceneChapter.snow,
+        SceneChapter.fog,
+        SceneChapter.thunder,
+      ]) {
+        expect(isAnimatedChapter(c), isTrue);
+        expect(frameIntervalUsFor(c), kSceneFrameIntervalUs);
+      }
+      for (final c in <SceneChapter>[SceneChapter.clear, SceneChapter.cloudy]) {
+        expect(isAnimatedChapter(c), isFalse);
+        expect(frameIntervalUsFor(c), kSceneKenBurnsIntervalUs);
+      }
+      expect(frameIntervalUsFor(null), kSceneKenBurnsIntervalUs);
+    });
+
+    test('120Hz vsync 量化不会把 30fps 拖到 24fps', () {
+      // 8333us 一拍、4 拍 = 33332us，比 1/30s 少 1us。
+      // 没容差时这条会算出 24，是实测过的真实回归。
+      int n = 0;
+      Duration last = Duration.zero;
+      for (var i = 1; i <= 120; i++) {
+        final Duration e = Duration(microseconds: i * 8333);
+        if (shouldAdvanceFrame(e, last, kSceneFrameIntervalUs)) {
+          n++;
+          last = e;
+        }
+      }
+      expect(n, greaterThanOrEqualTo(28), reason: '120Hz 应接近 30fps，实际 $n 次');
+    });
+
+    test('容差不影响低刷新率屏（60Hz 仍按 2 拍推进）', () {
+      int n = 0;
+      Duration last = Duration.zero;
+      for (var i = 1; i <= 60; i++) {
+        final Duration e = Duration(microseconds: i * 16667);
+        if (shouldAdvanceFrame(e, last, kSceneFrameIntervalUs)) {
+          n++;
+          last = e;
+        }
+      }
+      expect(n, inInclusiveRange(28, 31));
     });
   });
 }

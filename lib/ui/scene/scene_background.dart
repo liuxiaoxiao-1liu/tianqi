@@ -1,8 +1,13 @@
 // 场景背景层：写实整图 + 叠加层，视差由重力感应驱动。
 //
-// 动画只在需要时跑：雨/雪/雾/雷逐帧，晴/多云是静态图；退后台、被二级页盖住
-// （TickerMode 关闭）或系统 reduceMotion 时都会停掉 —— 停的是 Ticker 本身，
-// 不是靠 continue 里的判断，所以不会留下空转的帧循环。
+// 动画只在需要时跑：雨/雪/雾/雷逐帧，晴/多云只做极慢的景深缓推（Ken Burns）。
+// 退后台、被二级页盖住（TickerMode 关闭）或系统 reduceMotion 时都会停掉 ——
+// 停的是 Ticker 本身，不是靠 continue 里的判断，所以不会留下空转的帧循环。
+//
+// 视差与 Ticker 是**两条独立的路**：视差靠加速度计事件直接驱动
+// `SceneController.notifyListeners()`，一帧都不用排；Ticker 只推进 `time`
+// （供叠加层滚动、闪电节奏、缓推用）。所以晴/多云虽然不排帧，晃动手机
+// 画面依然会跟着位移。
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
@@ -37,7 +42,8 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   late final Ticker _ticker;
 
   StreamSubscription<AccelerometerEvent>? _accel;
-  Duration _lastTick = Duration.zero;
+  /// 上一次真正推进 `controller.time` 的时刻（用于按帧率上限节流）。
+  Duration _lastAdvance = Duration.zero;
 
   /// TickerMode（路由被盖住时由 Navigator 关掉）。
   bool _tickerModeOn = true;
@@ -45,19 +51,29 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   /// 应用在前台。
   bool _foreground = true;
 
-  bool get _animatedChapter => switch (widget.input?.chapter) {
-    SceneChapter.rain ||
-    SceneChapter.snow ||
-    SceneChapter.fog ||
-    SceneChapter.thunder => true,
-    _ => false,
-  };
+  /// 是否需要逐帧推进时间轴。
+  ///
+  /// 雨/雪/雾/雷要（叠加层在滚），晴/多云也要——它们的整图在做极慢的
+  /// Ken Burns 缓推。真正不跑的情况只有：reduceMotion、被路由盖住、退后台。
+  bool get _animatedChapter => isAnimatedChapter(widget.input?.chapter);
 
+  /// 是否要跑 Ticker。
+  ///
+  /// 与 [_animatedChapter] 的区别：静默章节（晴/多云）只在**能看见**的时候
+  /// 才需要一个慢速缓推；一旦 reduceMotion 就彻底静止（那条路径下
+  /// `SceneController.finishTransition()` 会把画面落到最终帧）。
   bool get _wantsTicker =>
       !widget.reduceMotion &&
+      !debugDisableSceneMotion &&
       _tickerModeOn &&
       _foreground &&
-      (_animatedChapter || _controller.isTransitioning);
+      (_animatedChapter || _controller.isTransitioning || _kenBurnsEnabled);
+
+  /// 静默章节的缓推是否开启。
+  ///
+  /// 只有「有动作内容可看」时才值得排帧：晴/多云靠整图缩放制造呼吸感。
+  /// 开了 reduceMotion 或无素材时不动（见 [_wantsTicker]）。
+  bool get _kenBurnsEnabled => widget.input != null;
 
   @override
   void initState() {
@@ -89,15 +105,21 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   }
 
   void _onTick(Duration elapsed) {
-    final double dt = (elapsed - _lastTick).inMicroseconds / 1e6;
-    _lastTick = elapsed;
-    final bool stillAnimating = _controller.advance(
-      dt.clamp(0.0, 0.1),
-    );
-    // 过渡跑完、又是静态章节：把 ticker 停掉（下一帧不再唤醒）。
-    if (!stillAnimating && _ticker.isActive && !_animatedChapter) {
+    // 按帧率上限节流：Ticker 跟随 vsync，60/120Hz 屏会跑到 60/120fps，
+    // 比设计值高 2–4 倍。没到间隔就丢掉这一帧、不推进时间轴
+    // （时间轴推进得少，画面自然就慢，不是「掉帧」）。
+    final int minInterval = frameIntervalUsFor(widget.input?.chapter);
+    if (!shouldAdvanceFrame(elapsed, _lastAdvance, minInterval)) return;
+    final int sinceAdvance = (elapsed - _lastAdvance).inMicroseconds;
+    // 用真实经过时间推进，而不是固定 1/30 秒：设备负载高时 Ticker 会晚触发，
+    // 固定步长会让动画越跑越慢（时间轴与实际耗时脱节）。
+    final double dt = sinceAdvance / 1e6;
+    _lastAdvance = elapsed;
+    final bool stillAnimating = _controller.advance(dt.clamp(0.0, 0.1));
+    // 过渡跑完、又不需要缓推：把 ticker 停掉（下一帧不再唤醒）。
+    if (!stillAnimating && _ticker.isActive && !_animatedChapter && !_kenBurnsEnabled) {
       _ticker.stop();
-      _lastTick = Duration.zero;
+      _lastAdvance = Duration.zero;
     }
   }
 
@@ -105,16 +127,17 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
     if (!mounted) return;
     if (_wantsTicker) {
       if (!_ticker.isActive) {
-        _lastTick = Duration.zero;
+        _lastAdvance = Duration.zero;
         _ticker.start();
       }
     } else if (_ticker.isActive) {
       _ticker.stop();
-      _lastTick = Duration.zero;
+      _lastAdvance = Duration.zero;
     }
 
-    final bool wantAccel =
-        !widget.reduceMotion && _tickerModeOn && _foreground && _animatedChapter;
+    // 视差与逐帧动画无关：它由加速度计事件驱动，不排帧。
+    // 所以晴/多云也要订阅 —— 否则「手机晃了、画面不动」，看起来像卡死。
+    final bool wantAccel = !widget.reduceMotion && _tickerModeOn && _foreground;
     if (wantAccel) {
       _subscribeAccel();
     } else {
@@ -176,6 +199,7 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
               ArtBook.instance.loadedCount,
             ]),
             controller: _controller,
+            reduceMotion: widget.reduceMotion,
           ),
         ),
       ),

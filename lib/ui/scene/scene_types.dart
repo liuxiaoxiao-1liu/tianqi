@@ -5,6 +5,8 @@
 //   assets/overlays/<NN>_<kind>.webp            1080×2340，screen 混合的叠加层
 // 配色（顶部文字区平均色）由 tool/build_assets.py palette 采样进 scene_palette.g.dart，
 // 界面据此在**解码前**就能定下前景明暗，不会出现首帧文字颜色跳变。
+import 'dart:math' as math;
+
 import '../../domain/models/current_weather.dart';
 import '../../domain/models/weather_kind.dart';
 import '../../domain/view/view_data.dart';
@@ -16,19 +18,27 @@ import 'scene_palette.g.dart';
 
 enum SceneChapter { clear, cloudy, rain, snow, fog, thunder }
 
-/// 白天素材。雷暴白天用雨景 + 闪电叠加层（没有单独的白天雷暴图）。
+/// 白天素材。
+///
+/// v1.7（2026-11-28）：雷暴有了专属白天素材 `12_thunder_day`，不再借用雨景。
 const Map<SceneChapter, String> _dayAssets = <SceneChapter, String>{
   SceneChapter.clear: 'assets/scenes/01_clear_day.webp',
   SceneChapter.cloudy: 'assets/scenes/03_cloudy.webp',
   SceneChapter.rain: 'assets/scenes/04_rain.webp',
   SceneChapter.snow: 'assets/scenes/05_snow.webp',
   SceneChapter.fog: 'assets/scenes/06_fog.webp',
-  SceneChapter.thunder: 'assets/scenes/04_rain.webp',
+  SceneChapter.thunder: 'assets/scenes/12_thunder_day.webp',
 };
 
-/// 真夜景素材：有就用，没有（目前只有多云）才把白天图压暗偏蓝。
+/// 真夜景素材。
+///
+/// v1.7（2026-11-28）：多云有了夜景素材 `11_cloudy_night`，
+/// **6 章节 × 昼夜 = 12 格从此全部有真图**，不再需要「白天图压暗偏蓝」。
+/// `sceneNeedsNightDim` 现在对所有章节都返回 false（保留该函数是为了
+/// 将来新增章节时仍有兜底路径）。
 const Map<SceneChapter, String> _nightAssets = <SceneChapter, String>{
   SceneChapter.clear: 'assets/scenes/02_clear_night.webp',
+  SceneChapter.cloudy: 'assets/scenes/11_cloudy_night.webp',
   SceneChapter.rain: 'assets/scenes/08_rain_night.webp',
   SceneChapter.snow: 'assets/scenes/09_snow_night.webp',
   SceneChapter.fog: 'assets/scenes/10_fog_night.webp',
@@ -304,3 +314,57 @@ SceneInk decideSceneInk({
     contrast: contrastRatio(fg, shown),
   );
 }
+
+/// 该章节是否需要「快节奏」逐帧动画（雨/雪/雾/雷的叠加层在滚）。
+///
+/// 晴/多云不走这条路：它们只有一层整图缓推，用 [kSceneKenBurnsFps] 就够。
+/// 抽成纯函数是为了让「用哪档帧率」可单测，不必去读私有 State。
+bool isAnimatedChapter(SceneChapter? chapter) => switch (chapter) {
+  SceneChapter.rain ||
+  SceneChapter.snow ||
+  SceneChapter.fog ||
+  SceneChapter.thunder => true,
+  _ => false,
+};
+
+/// 按章节选帧间隔（微秒）：快节奏 30fps、缓推 8fps。
+int frameIntervalUsFor(SceneChapter? chapter) =>
+    isAnimatedChapter(chapter) ? kSceneFrameIntervalUs : kSceneKenBurnsIntervalUs;
+
+/// 节流容差（微秒）：半个 vsync 拍。
+///
+/// 没有它就会「量化漂移」——实测 120Hz 屏每拍 8333us，1/30 秒要 33333us，
+/// 4 拍只有 33332us（差 1us），严格 `>=` 会判它「还没到」，被迫退到 5 拍
+/// = 24fps，比目标低 20%。给半拍容差后 120Hz 稳定跑在 30fps。
+const int kFrameAdvanceToleranceUs = 4200;
+
+/// 这一 tick 是否该推进时间轴（Ticker 跟随 vsync，必须自己节流）。
+///
+/// `elapsed` 是 Ticker 给的累计时长，`lastAdvance` 是上次真正推进的时刻。
+/// 返回 true 时调用方应把 `lastAdvance` 更新为 `elapsed`。
+bool shouldAdvanceFrame(Duration elapsed, Duration lastAdvance, int minIntervalUs) {
+  final int since = (elapsed - lastAdvance).inMicroseconds;
+  return since >= minIntervalUs - kFrameAdvanceToleranceUs;
+}
+
+/// Ken Burns 缓推的缩放系数（1.00 → 1.03 → 1.00 的正弦呼吸）。
+///
+/// 用 `1 - cos` 而不是 `sin`：t=0 时返回 1.0（最远），首帧不会「先跳大再缩回」。
+/// 上限受 [kSceneOverscan] 约束——1.03 < 1.06，所以永远不露边缘。
+double kenBurnsZoomAt(double timeSeconds) {
+  final double wave =
+      (1 - math.cos(timeSeconds * 2 * math.pi / kSceneKenBurnsPeriodS)) / 2;
+  return 1 + kSceneKenBurnsZoom * wave;
+}
+
+/// 测试专用：关掉场景的逐帧动画。
+///
+/// 为什么需要它：Ken Burns 缓推让 Ticker **永不停止**，而 `pumpAndSettle`
+/// 的定义是「一直 pump 到不再排帧」——两者天然冲突，53 处 `pumpAndSettle`
+/// 会全部超时。
+///
+/// 这不是为了迁就测试而妥协功能，而是 Flutter 自己的惯例：
+/// 框架也为阴影/语义动画提供了 `debugDisableShadows` 这类总开关。
+/// 由 `test/flutter_test_config.dart` 统一置 true；
+/// `scene_layer_test` 里要验证动画的用例会临时改回 false。
+bool debugDisableSceneMotion = false;

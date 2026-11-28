@@ -13,6 +13,9 @@ class ArtPalette {
     required this.dayWhiteContrast,
     required this.dayInkContrast,
     required this.nightWhiteContrast,
+    this.glowX = -1,
+    this.glowY = -1,
+    this.glowStrength = 0,
   });
 
   final int width;
@@ -28,6 +31,18 @@ class ArtPalette {
   final double dayWhiteContrast;
   final double dayInkContrast;
   final double nightWhiteContrast;
+
+  /// 图片里最亮高光的**归一化**坐标（0..1）与强度（0..1）。
+  ///
+  /// `glowX < 0` 表示这张图没有像样的高光（阴雨/雾天）。用途是晴天的日晕
+  /// 与晴夜的月晕；只在 `SceneChapter.clear` 上生效——雨夜的高光往往是街灯，
+  /// 画成月晕会很假（实测 08_rain_night 的高光在 y=0.96，就是地面反光）。
+  final double glowX;
+  final double glowY;
+  final double glowStrength;
+
+  /// 是否有可用的高光点。
+  bool get hasGlow => glowX >= 0 && glowStrength > 0;
 }
 
 /// 路径 → 配色。缺条目时界面退回渐变估算（不会崩）。
@@ -36,50 +51,72 @@ const Map<String, ArtPalette> kArtPalette = <String, ArtPalette>{
     width: 1280, height: 2773, inkBand: Color(0xFF1768A3),
     inkBandNight: Color(0xFF092E59),
     dayWhiteContrast: 5.94, dayInkContrast: 2.93, nightWhiteContrast: 13.55,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/02_clear_night.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF012D66),
     inkBandNight: Color(0xFF001438),
     dayWhiteContrast: 13.34, dayInkContrast: 1.30, nightWhiteContrast: 18.13,
+    glowX: 0.5430, glowY: 0.2740, glowStrength: 0.8600,
   ),
   'assets/scenes/03_cloudy.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFFACB5C0),
     inkBandNight: Color(0xFF455169),
     dayWhiteContrast: 2.07, dayInkContrast: 8.41, nightWhiteContrast: 7.99,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/04_rain.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF7E9CB7),
     inkBandNight: Color(0xFF324563),
     dayWhiteContrast: 2.88, dayInkContrast: 6.05, nightWhiteContrast: 9.62,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/05_snow.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFFDAE6F7),
     inkBandNight: Color(0xFF576786),
     dayWhiteContrast: 1.26, dayInkContrast: 13.79, nightWhiteContrast: 5.70,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/06_fog.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFFE3E6EB),
     inkBandNight: Color(0xFF5B6780),
     dayWhiteContrast: 1.25, dayInkContrast: 13.95, nightWhiteContrast: 5.69,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/07_thunder_night.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF07243E),
     inkBandNight: Color(0xFF031022),
     dayWhiteContrast: 15.76, dayInkContrast: 1.10, nightWhiteContrast: 19.07,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/08_rain_night.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF183B4C),
     inkBandNight: Color(0xFF0A1A29),
     dayWhiteContrast: 11.94, dayInkContrast: 1.46, nightWhiteContrast: 17.59,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/09_snow_night.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF014292),
     inkBandNight: Color(0xFF011E50),
     dayWhiteContrast: 9.51, dayInkContrast: 1.83, nightWhiteContrast: 16.18,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
   'assets/scenes/10_fog_night.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF062844),
     inkBandNight: Color(0xFF021225),
     dayWhiteContrast: 15.01, dayInkContrast: 1.16, nightWhiteContrast: 18.81,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
+  ),
+  'assets/scenes/11_cloudy_night.webp': ArtPalette(
+    width: 1280, height: 2773, inkBand: Color(0xFF36577A),
+    inkBandNight: Color(0xFF152742),
+    dayWhiteContrast: 7.46, dayInkContrast: 2.33, nightWhiteContrast: 14.97,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
+  ),
+  'assets/scenes/12_thunder_day.webp': ArtPalette(
+    width: 1280, height: 2773, inkBand: Color(0xFF3C4C59),
+    inkBandNight: Color(0xFF182230),
+    dayWhiteContrast: 8.89, dayInkContrast: 1.96, nightWhiteContrast: 16.05,
+    glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
 };
