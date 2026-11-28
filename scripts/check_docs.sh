@@ -198,6 +198,39 @@ else
 fi
 rm -f "$tmp_page"
 
+echo "== 7.1 文档声明的「待做」不得已经做完 =="
+# 2026-11-28 的教训：15 号文档的执行顺序写着「第一步（必做，1 天）」、
+# 「S-1 解析 visibility（现在完全没解析）」，但 S-1～S-5 的代码与测试全都在了。
+# 这比「实现了但文档说错」更危险——它会让人重新开发一个已完成的功能。
+# 这里针对最典型的形态做断言：文档说某文件「不存在 / 没实现 / 没解析」，
+# 而该文件实际存在，就红。
+check_not_implemented() {
+  local doc=$1 token=$2 target=$3
+  if grep -qE "$token" "$doc" 2>/dev/null; then
+    if [[ -s "$target" ]]; then
+      bad "$doc 声称「$token」，但 $target 已存在且非空（文档落后于实现）"
+    else
+      ok "$doc 的「$token」与实现一致（文件确实不存在）"
+    fi
+  fi
+}
+check_not_implemented docs/15-功能补全计划.md "现在完全没解析" lib/domain/models/hour_point.dart
+
+# 15 的执行顺序若仍标「必做，1 天」，说明状态没跟上
+if grep -q "第一步（必做，1 天）" docs/15-功能补全计划.md 2>/dev/null; then
+  bad "docs/15 执行顺序仍写「必做，1 天」，但 S-1～S-5 已实现"
+else
+  ok "docs/15 执行顺序状态与实现一致"
+fi
+# 每个 S-x 小节都应有「状态」行（S-6 历史上有，S-1～S-5 曾经没有）
+sn=$(grep -cE '^### S-[0-9]' docs/15-功能补全计划.md)
+st=$(grep -cE '^\| 状态 \|' docs/15-功能补全计划.md)
+if (( st >= sn )); then
+  ok "docs/15 每个 S-x 小节都标了状态（$st/$sn）"
+else
+  bad "docs/15 有 $sn 个 S-x 小节，但只有 $st 个标了状态"
+fi
+
 echo "== 8. 文档三分结构（现状 / 决策 / 过程） =="
 # 2026-11-28 的教训：1.7.0 换掉场景帧驱动后，06 号文档里同时存在
 #   §12「修法是加半拍容差 kFrameAdvanceToleranceUs = 4200」（11-27 写的）
