@@ -198,6 +198,89 @@ else
 fi
 rm -f "$tmp_page"
 
+echo "== 8. 文档三分结构（现状 / 决策 / 过程） =="
+# 2026-11-28 的教训：1.7.0 换掉场景帧驱动后，06 号文档里同时存在
+#   §12「修法是加半拍容差 kFrameAdvanceToleranceUs = 4200」（11-27 写的）
+#   §16「那段逻辑连同常量一起删除」（11-28 写的）
+# 两句都真，但含义翻转、字面没变，读者无法判断哪句是现状。
+# 治法是把「现状」和「过程」物理分开，并让结构本身可被机械断言。
+
+# 8.1 时间线不许回流进 docs/06
+# 06 只放现状。曾经涨到 832 行、其中 58% 是逐版本追加的过程记录。
+if grep -qE '^## [0-9]+\. .*v[0-9]+\.[0-9]+\.[0-9]+' docs/06-实现与验收.md; then
+  bad "docs/06 出现版本化章节标题（过程记录应写进 docs/journal/）"
+else
+  ok "docs/06 无版本化章节标题（过程记录未回流）"
+fi
+l06=$(wc -l < docs/06-实现与验收.md)
+if (( l06 < 400 )); then
+  ok "docs/06 体量受控（$l06 < 400 行）"
+else
+  bad "docs/06 已涨到 $l06 行（上限 400；过程记录请写进 docs/journal/）"
+fi
+
+# 8.2 journal 必须有冻结头
+# 头 6 行内必须同时出现「本文是过程记录，不是现状」与「对应版本」。
+missing=0
+for f in docs/journal/*.md; do
+  [[ $(basename "$f") == README.md ]] && continue
+  if ! head -6 "$f" | grep -q "本文是过程记录，不是现状"; then
+    bad "$f 缺少冻结头「本文是过程记录，不是现状」"; missing=1
+  elif ! head -6 "$f" | grep -q "对应版本"; then
+    bad "$f 缺少「对应版本」标注"; missing=1
+  fi
+done
+(( missing == 0 )) && ok "journal 文件均带冻结头与版本标注"
+
+# 8.3 ADR 取代链必须双向一致
+# 旧 ADR: status: "superseded by ADR-0007"；新 ADR: supersedes: "ADR-0004"
+adr_ok=1
+for f in docs/decisions/[0-9]*.md; do
+  base=$(basename "$f")
+  num=$(echo "$base" | cut -c1-4)
+  if ! grep -qE '^status:' "$f"; then bad "$base 缺少 status 字段"; adr_ok=0; fi
+  if ! grep -qE '^date:' "$f"; then bad "$base 缺少 date 字段"; adr_ok=0; fi
+  # 本 ADR 是 successor：supersedes 指向的旧文件必须存在，且旧文件 status 必须指回来
+  sup=$(grep -m1 '^supersedes:' "$f" | sed 's/.*ADR-//' | tr -d '" ')
+  if [[ -n "$sup" ]]; then
+    target=$(ls docs/decisions/"${sup}"-*.md 2>/dev/null | head -1)
+    if [[ -z "$target" ]]; then
+      bad "$base 声明 supersedes ADR-$sup，但该文件不存在"; adr_ok=0
+    elif ! grep -qE "^status:.*superseded by ADR-${num}" "$target"; then
+      bad "$base 声明取代 ADR-$sup，但 $sup 的 status 未标注 superseded by ADR-$num"; adr_ok=0
+    fi
+  fi
+  # 本 ADR 是 predecessor：status 里写了 superseded by X，则 X 必须存在并声明 supersedes
+  if grep -qE '^status:.*superseded by ADR-' "$f"; then
+    succ=$(grep -m1 '^status:' "$f" | sed 's/.*superseded by ADR-//' | tr -d '" ')
+    target=$(ls docs/decisions/"${succ}"-*.md 2>/dev/null | head -1)
+    if [[ -z "$target" ]]; then
+      bad "$base 被 ADR-$succ 取代，但该文件不存在"; adr_ok=0
+    elif ! grep -qE "^supersedes:.*ADR-${num}" "$target"; then
+      bad "$base 被 ADR-$succ 取代，但 $succ 未声明 supersedes: ADR-$num"; adr_ok=0
+    fi
+  fi
+done
+(( adr_ok == 1 )) && ok "ADR 取代链双向一致（$(ls docs/decisions/[0-9]*.md | wc -l) 条）"
+
+# 8.4 ADR 索引与目录同步：README 索引表必须列出每个 ADR 编号
+idx_missing=0
+for f in docs/decisions/[0-9]*.md; do
+  num=$(basename "$f" | cut -c1-4)
+  grep -q "\[${num}\]" docs/decisions/README.md || { bad "decisions/README.md 索引缺 $num"; idx_missing=1; }
+done
+(( idx_missing == 0 )) && ok "ADR 索引覆盖全部条目"
+
+# 8.5 不写行号
+# 「docs/06 第 14–15 行」这类引用在文档一动就失效（MEMORY.md 里就有一条失效了半年）。
+# 改为按小节定位。
+line_refs=$(grep -rnE 'docs/0[0-9][^ ]* 第 ?[0-9]+' docs/*.md .workbuddy/memory/*.md 2>/dev/null | grep -v 'check_docs')
+if [[ -z "$line_refs" ]]; then
+  ok "文档中无失效风险的行号硬引用"
+else
+  bad "存在按行号引用文档的写法（改用小节定位）：$(echo "$line_refs" | head -2)"
+fi
+
 echo
 echo "通过 $pass 项，失败 $fail 项。"
 if ((fail > 0)); then
