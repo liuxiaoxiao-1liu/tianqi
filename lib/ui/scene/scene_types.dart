@@ -331,22 +331,22 @@ bool isAnimatedChapter(SceneChapter? chapter) => switch (chapter) {
 int frameIntervalUsFor(SceneChapter? chapter) =>
     isAnimatedChapter(chapter) ? kSceneFrameIntervalUs : kSceneKenBurnsIntervalUs;
 
-/// 节流容差（微秒）：半个 vsync 拍。
+/// 场景重绘的驱动方式说明（1.7.0 真机实测后改写）。
 ///
-/// 没有它就会「量化漂移」——实测 120Hz 屏每拍 8333us，1/30 秒要 33333us，
-/// 4 拍只有 33332us（差 1us），严格 `>=` 会判它「还没到」，被迫退到 5 拍
-/// = 24fps，比目标低 20%。给半拍容差后 120Hz 稳定跑在 30fps。
-const int kFrameAdvanceToleranceUs = 4200;
-
-/// 这一 tick 是否该推进时间轴（Ticker 跟随 vsync，必须自己节流）。
+/// 历史：v1.7 之前用 `Ticker` 驱动，并在回调里按 [frameIntervalUsFor] 节流。
+/// 那个写法有个隐藏的浪费——`Ticker` 在每个 vsync 都申请一帧，节流只是让
+/// 回调「不推进时间轴」，**帧照样排、引擎照样合成**。真机实测：主屏静置、
+/// 晴夜场景，CPU 87%，raster 线程占满一个核的 60%，而同一套场景层在设置页
+/// （`reduceMotion: true`，不启 Ticker）是稳定的 0.0%。
 ///
-/// `elapsed` 是 Ticker 给的累计时长，`lastAdvance` 是上次真正推进的时刻。
-/// 返回 true 时调用方应把 `lastAdvance` 更新为 `elapsed`。
-bool shouldAdvanceFrame(Duration elapsed, Duration lastAdvance, int minIntervalUs) {
-  final int since = (elapsed - lastAdvance).inMicroseconds;
-  return since >= minIntervalUs - kFrameAdvanceToleranceUs;
-}
-
+/// 现在改为 `Timer.periodic` 按目标帧率直接驱动，重绘率真的落到 8/30fps。
+/// 顺带消掉了下面这个坑：
+///
+/// 旧的容差常量 `kFrameAdvanceToleranceUs`（半拍 4200us）是为了绕开
+/// 「vsync 量化漂移」——120Hz 屏每拍 8333us，1/30 秒要 33333us，
+/// 4 拍只有 33332us（差 1us），严格 `>=` 会判「还没到」被迫退到 5 拍
+/// = 24fps。改成定时器后不存在这个问题：定时器不对齐 vsync，间隔就是
+/// 声称的间隔。那段逻辑连同常量一起删除，不给下一个人留死代码。
 /// Ken Burns 缓推的缩放系数（1.00 → 1.03 → 1.00 的正弦呼吸）。
 ///
 /// 用 `1 - cos` 而不是 `sin`：t=0 时返回 1.0（最远），首帧不会「先跳大再缩回」。

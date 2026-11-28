@@ -361,32 +361,28 @@ void main() {
       expect(frameIntervalUsFor(null), kSceneKenBurnsIntervalUs);
     });
 
-    test('120Hz vsync 量化不会把 30fps 拖到 24fps', () {
-      // 8333us 一拍、4 拍 = 33332us，比 1/30s 少 1us。
-      // 没容差时这条会算出 24，是实测过的真实回归。
-      int n = 0;
-      Duration last = Duration.zero;
-      for (var i = 1; i <= 120; i++) {
-        final Duration e = Duration(microseconds: i * 8333);
-        if (shouldAdvanceFrame(e, last, kSceneFrameIntervalUs)) {
-          n++;
-          last = e;
-        }
-      }
-      expect(n, greaterThanOrEqualTo(28), reason: '120Hz 应接近 30fps，实际 $n 次');
+    test('帧间隔常量与帧率一致（定时器直接用它们当周期）', () {
+      // 1.7.0 起重绘由 Timer.periodic 按 frameIntervalUsFor() 驱动，
+      // 不再是「Ticker + 回调节流」。所以这里断言的是「常量与 fps 自洽」，
+      // 而不是节流函数的容差行为——后者已随 Ticker 一起删掉了。
+      expect(
+        kSceneFrameIntervalUs,
+        closeTo(1000000 / kSceneAnimationFps, 2),
+        reason: '30fps 对应 33333us',
+      );
+      expect(
+        kSceneKenBurnsIntervalUs,
+        closeTo(1000000 / kSceneKenBurnsFps, 2),
+        reason: '8fps 对应 125000us',
+      );
     });
 
-    test('容差不影响低刷新率屏（60Hz 仍按 2 拍推进）', () {
-      int n = 0;
-      Duration last = Duration.zero;
-      for (var i = 1; i <= 60; i++) {
-        final Duration e = Duration(microseconds: i * 16667);
-        if (shouldAdvanceFrame(e, last, kSceneFrameIntervalUs)) {
-          n++;
-          last = e;
-        }
-      }
-      expect(n, inInclusiveRange(28, 31));
+    test('雨雪档的定时周期明显短于缓推档', () {
+      final int fast = frameIntervalUsFor(SceneChapter.rain);
+      final int slow = frameIntervalUsFor(SceneChapter.clear);
+      expect(fast, lessThan(slow));
+      // 30fps 与 8fps 相差约 3.75 倍。
+      expect(slow / fast, greaterThan(3));
     });
   });
 }

@@ -10,7 +10,6 @@
 // 画面依然会跟着位移。
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../material.dart';
@@ -39,11 +38,33 @@ class WeatherSceneLayer extends StatefulWidget {
 class _WeatherSceneLayerState extends State<WeatherSceneLayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final SceneController _controller = SceneController();
-  late final Ticker _ticker;
+
+  /// 帧驱动：用 `Timer.periodic` 按目标帧率推进，**不用 Ticker**。
+  ///
+  /// 为什么必须换掉 Ticker（1.7.0 真机实测发现）：Ticker 在每个 vsync 都会
+  /// 申请一帧，120Hz 屏就是 120 次/秒。之前的节流只是在回调里「不推进时间轴」，
+  /// 帧照样排、引擎照样合成——主屏静置时实测 CPU 87%、raster 线程占满一个核的
+  /// 60%。而设置页把 reduceMotion 置 true（不启 Ticker），同样是场景层却稳定
+  /// 0.0%。换成 Timer 后重绘率真的降到 8fps，vsync 量化漂移那个坑也一并消失
+  /// （定时器不对齐 vsync，没有 8333us × 4 ≠ 33333us 的问题）。
+  Timer? _timer;
+
+  /// 当前定时器用的间隔（微秒）：章节变了要重启定时器。
+  int _timerIntervalUs = 0;
+
+  /// 用于算真实 dt：定时器会被系统延后，不能用固定步长。
+  final Stopwatch _clock = Stopwatch();
+
+  /// 测试用：累计「真正推进并重绘」的次数。
+  ///
+  /// 有这个计数器才能断言「重绘率真的降到 8fps」——只看 controller 的
+  /// 时间值不够，因为旧 Ticker 实现也会让时间值正确，浪费发生在
+  /// 「帧被排出来」这一步，而那是引擎侧的事。
+  @visibleForTesting
+  int debugAdvanceCount = 0;
+  Duration _lastAdvance = Duration.zero;
 
   StreamSubscription<AccelerometerEvent>? _accel;
-  /// 上一次真正推进 `controller.time` 的时刻（用于按帧率上限节流）。
-  Duration _lastAdvance = Duration.zero;
 
   /// TickerMode（路由被盖住时由 Navigator 关掉）。
   bool _tickerModeOn = true;
@@ -78,7 +99,6 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_onTick);
     _controller.setInput(widget.input);
     ArtBook.instance.prewarm(widget.input);
     WidgetsBinding.instance.addObserver(this);
@@ -104,35 +124,48 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
     _sync();
   }
 
-  void _onTick(Duration elapsed) {
-    // 按帧率上限节流：Ticker 跟随 vsync，60/120Hz 屏会跑到 60/120fps，
-    // 比设计值高 2–4 倍。没到间隔就丢掉这一帧、不推进时间轴
-    // （时间轴推进得少，画面自然就慢，不是「掉帧」）。
-    final int minInterval = frameIntervalUsFor(widget.input?.chapter);
-    if (!shouldAdvanceFrame(elapsed, _lastAdvance, minInterval)) return;
-    final int sinceAdvance = (elapsed - _lastAdvance).inMicroseconds;
-    // 用真实经过时间推进，而不是固定 1/30 秒：设备负载高时 Ticker 会晚触发，
-    // 固定步长会让动画越跑越慢（时间轴与实际耗时脱节）。
-    final double dt = sinceAdvance / 1e6;
-    _lastAdvance = elapsed;
-    final bool stillAnimating = _controller.advance(dt.clamp(0.0, 0.1));
-    // 过渡跑完、又不需要缓推：把 ticker 停掉（下一帧不再唤醒）。
-    if (!stillAnimating && _ticker.isActive && !_animatedChapter && !_kenBurnsEnabled) {
-      _ticker.stop();
-      _lastAdvance = Duration.zero;
-    }
+  /// 定时器到点：推进时间轴并让绘制层重绘一次。
+  void _onTimer() {
+    final Duration now = _clock.elapsed;
+    final int sinceUs = (now - _lastAdvance).inMicroseconds;
+    if (sinceUs <= 0) return;
+    _lastAdvance = now;
+    // 用真实经过时间推进而不是固定步长：系统会把定时器延后，
+    // 固定步长会让时间轴与实际耗时脱节（动画越跑越慢）。
+    // 上限 0.2s：偶尔被系统挂起很久时，别让时间轴一下跳太远。
+    _controller.advance((sinceUs / 1e6).clamp(0.0, 0.2));
+    debugAdvanceCount++;
+  }
+
+  void _startTimer() {
+    final int intervalUs = frameIntervalUsFor(widget.input?.chapter);
+    if (_timer != null && _timerIntervalUs == intervalUs) return;
+    _stopTimer();
+    _timerIntervalUs = intervalUs;
+    _lastAdvance = Duration.zero;
+    _clock
+      ..reset()
+      ..start();
+    _timer = Timer.periodic(
+      Duration(microseconds: intervalUs),
+      (_) => _onTimer(),
+    );
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+    _timerIntervalUs = 0;
+    _clock.stop();
+    _lastAdvance = Duration.zero;
   }
 
   void _sync() {
     if (!mounted) return;
     if (_wantsTicker) {
-      if (!_ticker.isActive) {
-        _lastAdvance = Duration.zero;
-        _ticker.start();
-      }
-    } else if (_ticker.isActive) {
-      _ticker.stop();
-      _lastAdvance = Duration.zero;
+      _startTimer();
+    } else {
+      _stopTimer();
     }
 
     // 视差与逐帧动画无关：它由加速度计事件驱动，不排帧。
@@ -176,7 +209,7 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _ticker.dispose();
+    _stopTimer();
     _unsubscribeAccel();
     _controller.dispose();
     super.dispose();

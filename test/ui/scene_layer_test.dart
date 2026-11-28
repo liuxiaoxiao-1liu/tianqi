@@ -43,7 +43,12 @@ void main() {
     expect(painter.hitTest(const Offset(200, 400)), isFalse);
   });
 
-  testWidgets('所有章节在有素材时都会排帧（雨雪雾雷 30fps / 晴多云 8fps 缓推）', (tester) async {
+  testWidgets('所有章节在有素材时都会重绘（雨雪雾雷 30fps / 晴多云 8fps 缓推）', (tester) async {
+    // 断言从 `hasScheduledFrame` 改成「定时器确实推进了几次」。
+    // 前者衡量的是「引擎有没有排下一帧」，旧 Ticker 实现下恒为 true——
+    // 它恰好是这次缺陷的病征（每个 vsync 都排帧）。现在重绘由
+    // Timer.periodic 驱动，两次 tick 之间本来就没有待排的帧，
+    // 所以只能看推进计数。
     for (final chapter in SceneChapter.values) {
       await tester.pumpWidget(
         _wrap(
@@ -54,12 +59,16 @@ void main() {
           ),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 200));
+      final int before = _advanceCount(tester);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       expect(
-        tester.binding.hasScheduledFrame,
-        isTrue,
-        reason: '${chapter.name} 有素材就该有画面变化（叠化或缓推），不排帧等于贴纸',
+        _advanceCount(tester) - before,
+        greaterThan(0),
+        reason: '${chapter.name} 有素材就该有画面变化（叠化或缓推），不推进等于贴纸',
       );
+      await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 
@@ -94,55 +103,64 @@ void main() {
       tickerEnabled: tickerEnabled,
     );
 
+    Future<int> advanceFor(int steps) async {
+      final int before = _advanceCount(tester);
+      for (var i = 0; i < steps; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return _advanceCount(tester) - before;
+    }
+
     await tester.pumpWidget(build(tickerEnabled: true));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await advanceFor(20), greaterThan(0), reason: '可见时应推进');
 
     await tester.pumpWidget(build(tickerEnabled: false));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await advanceFor(20), 0, reason: '被盖住时必须停掉（省电）');
 
     await tester.pumpWidget(build(tickerEnabled: true));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await advanceFor(20), greaterThan(0), reason: '回到可见时应恢复');
+
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('120Hz 下节流：时间轴按档位推进，不会跑满刷新率', (tester) async {
-    // 「文档写 30fps、实际跑满刷新率」是本期修掉的真实缺陷。
-    // 这里直接测节流纯函数，不读私有 State：120Hz（8.3ms 一拍）下，
-    // 晴/多云档必须约 1/8 的帧才推进、雨雪档约 1/3。
-    Duration last = Duration.zero;
-    int advancedClear = 0;
-    int advancedRain = 0;
-    for (var i = 1; i <= 120; i++) {
-      final Duration elapsed = Duration(microseconds: (i * 8333));
-      if (shouldAdvanceFrame(
-        elapsed,
-        last,
-        frameIntervalUsFor(SceneChapter.clear),
-      )) {
-        advancedClear++;
-        last = elapsed;
-      }
+  testWidgets('重绘真的按档位发生：1 秒内约 8 次，而不是每个 vsync 都画', (tester) async {
+    // 这是 1.7.0 真机实测暴露的缺陷的回归测试。
+    // 旧实现用 Ticker：它在每个 vsync 都申请一帧，回调里的节流只是
+    // 「不推进时间轴」，帧照样排、引擎照样合成。主屏静置、晴夜场景实测
+    // CPU 87%、raster 线程占满一个核的 60%；而设置页（reduceMotion: true，
+    // 不启定时器）是稳定的 0.0%。
+    debugDisableSceneMotion = false;
+    addTearDown(() => debugDisableSceneMotion = true);
+
+    await tester.pumpWidget(
+      _wrap(
+        WeatherSceneLayer(
+          input: _input(SceneChapter.clear),
+          reduceMotion: false,
+        ),
+      ),
+    );
+    // 让首帧完成、定时器起跳。
+    await tester.pump(const Duration(milliseconds: 16));
+    final int before = _advanceCount(tester);
+
+    // 推进 1 秒（8fps 档 → 期望约 8 次；旧 Ticker 实现会是 60+ 次）。
+    for (var i = 0; i < 62; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
     }
-    last = Duration.zero;
-    for (var i = 1; i <= 120; i++) {
-      final Duration elapsed = Duration(microseconds: (i * 8333));
-      if (shouldAdvanceFrame(
-        elapsed,
-        last,
-        frameIntervalUsFor(SceneChapter.rain),
-      )) {
-        advancedRain++;
-        last = elapsed;
-      }
-    }
-    // 1 秒 = 120 拍。8fps 约 8 次、30fps 约 30 次；必须远小于 120。
-    expect(advancedClear, lessThanOrEqualTo(9), reason: '缓推档应为 ~8fps');
-    expect(advancedClear, greaterThanOrEqualTo(7));
-    expect(advancedRain, lessThanOrEqualTo(31), reason: '雨雪档应为 ~30fps');
-    expect(advancedRain, greaterThanOrEqualTo(28));
-    expect(advancedRain, greaterThan(advancedClear));
+    final int advanced = _advanceCount(tester) - before;
+
+    expect(
+      advanced,
+      inInclusiveRange(5, 12),
+      reason: '8fps 档 1 秒应约 8 次重绘，实际 $advanced（旧 Ticker 实现会 60+）',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('视差不排帧、但会在静态章节生效（改了条件不能再退回去）', (tester) async {
@@ -169,4 +187,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.takeException(), isNull);
   });
+}
+
+/// 读场景层 State 的推进计数（`debugAdvanceCount` 是 @visibleForTesting）。
+int _advanceCount(WidgetTester tester) {
+  final State<StatefulWidget> state =
+      tester.state<State<StatefulWidget>>(find.byType(WeatherSceneLayer));
+  // ignore: avoid_dynamic_calls
+  return (state as dynamic).debugAdvanceCount as int;
 }
