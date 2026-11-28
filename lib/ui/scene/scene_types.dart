@@ -359,7 +359,7 @@ double kenBurnsZoomAt(double timeSeconds) {
 
 /// 测试专用：关掉场景的逐帧动画。
 ///
-/// 为什么需要它：Ken Burns 缓推让 Ticker **永不停止**，而 `pumpAndSettle`
+/// 为什么需要它：Ken Burns 缓推让帧循环**永不停止**，而 `pumpAndSettle`
 /// 的定义是「一直 pump 到不再排帧」——两者天然冲突，53 处 `pumpAndSettle`
 /// 会全部超时。
 ///

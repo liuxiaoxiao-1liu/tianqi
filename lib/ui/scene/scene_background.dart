@@ -2,11 +2,12 @@
 //
 // 动画只在需要时跑：雨/雪/雾/雷逐帧，晴/多云只做极慢的景深缓推（Ken Burns）。
 // 退后台、被二级页盖住（TickerMode 关闭）或系统 reduceMotion 时都会停掉 ——
-// 停的是 Ticker 本身，不是靠 continue 里的判断，所以不会留下空转的帧循环。
+// 停的是 `Timer.periodic` 本身（见 [_WeatherSceneLayerState._sync]），
+// 所以不会留下空转的帧循环。
 //
-// 视差与 Ticker 是**两条独立的路**：视差靠加速度计事件直接驱动
-// `SceneController.notifyListeners()`，一帧都不用排；Ticker 只推进 `time`
-// （供叠加层滚动、闪电节奏、缓推用）。所以晴/多云虽然不排帧，晃动手机
+// 视差与逐帧动画是**两条独立的路**：视差靠加速度计事件直接驱动
+// `SceneController.notifyListeners()`，一帧都不用排；定时器只推进 `time`
+// （供叠加层滚动、闪电节奏、缓推用）。所以晴/多云虽然帧率很低，晃动手机
 // 画面依然会跟着位移。
 import 'dart:async';
 
@@ -36,7 +37,7 @@ class WeatherSceneLayer extends StatefulWidget {
 }
 
 class _WeatherSceneLayerState extends State<WeatherSceneLayer>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   final SceneController _controller = SceneController();
 
   /// 帧驱动：用 `Timer.periodic` 按目标帧率推进，**不用 Ticker**。
@@ -78,12 +79,12 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   /// Ken Burns 缓推。真正不跑的情况只有：reduceMotion、被路由盖住、退后台。
   bool get _animatedChapter => isAnimatedChapter(widget.input?.chapter);
 
-  /// 是否要跑 Ticker。
+  /// 是否要驱动定时器（真的重绘）。
   ///
   /// 与 [_animatedChapter] 的区别：静默章节（晴/多云）只在**能看见**的时候
   /// 才需要一个慢速缓推；一旦 reduceMotion 就彻底静止（那条路径下
   /// `SceneController.finishTransition()` 会把画面落到最终帧）。
-  bool get _wantsTicker =>
+  bool get _wantsFrames =>
       !widget.reduceMotion &&
       !debugDisableSceneMotion &&
       _tickerModeOn &&
@@ -93,7 +94,7 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
   /// 静默章节的缓推是否开启。
   ///
   /// 只有「有动作内容可看」时才值得排帧：晴/多云靠整图缩放制造呼吸感。
-  /// 开了 reduceMotion 或无素材时不动（见 [_wantsTicker]）。
+  /// 开了 reduceMotion 或无素材时不动（见 [_wantsFrames]）。
   bool get _kenBurnsEnabled => widget.input != null;
 
   @override
@@ -162,7 +163,7 @@ class _WeatherSceneLayerState extends State<WeatherSceneLayer>
 
   void _sync() {
     if (!mounted) return;
-    if (_wantsTicker) {
+    if (_wantsFrames) {
       _startTimer();
     } else {
       _stopTimer();

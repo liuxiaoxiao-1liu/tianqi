@@ -189,7 +189,7 @@ class ScenePainter extends CustomPainter {
   /// 原因写在 `scene_sky_drift.dart` 头部。
   ///
   /// reduceMotion 时**整层不画**（调用方已经拦掉），不是「画但停住」：
-  /// Ticker 停掉后 `controller.time` 冻在某个相位，画出来就是一张永久偏移
+  /// 时间轴停掉后 `controller.time` 冻在某个相位，画出来就是一张永久偏移
   /// 且放大过的天空——静止但错位，比不动更糟。
   void _paintSkyDrift(
     Canvas canvas,

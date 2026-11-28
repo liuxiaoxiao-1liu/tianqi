@@ -54,13 +54,15 @@ const int kOverlayDecodeWidthPx = 810;
 
 /// 场景逐帧绘制目标帧率。
 ///
-/// **这是硬上限，不是建议值**：`Ticker` 跟随 vsync，60Hz 屏会跑到 60fps、
-/// 120Hz 屏会跑到 120fps，比设计值高 2–4 倍。`scene_background.dart` 的
-/// `_onTick` 按本值节流，低端机上的掉帧主要来自这里。
+/// **这是硬上限，不是建议值**，而且它现在是真的生效的：`scene_background.dart`
+/// 用 `Timer.periodic` 按 [kSceneFrameIntervalUs] 触发重绘，所以重绘率就等于
+/// 本值。用定时器而不是 `Ticker` 是 1.7.0 真机实测后的结论——`Ticker` 跟随
+/// vsync 排帧，节流只挡住时间轴、挡不住引擎合成，60/120Hz 屏会跑满 60/120fps
+/// （主屏静置实测 CPU 763%），改定时器后降到 18%。
 /// 只对「需要逐帧」的章节生效：雨/雪/雾/雷，以及带 Ken Burns 的静默缓推。
 const double kSceneAnimationFps = 30;
 
-/// 两帧之间的最小间隔（微秒）。由 [kSceneAnimationFps] 推导，供 Ticker 节流用。
+/// 两帧之间的最小间隔（微秒）。由 [kSceneAnimationFps] 推导，直接当作定时器周期。
 /// 用字面量而不是 `round()`：const 表达式不允许调用方法。
 const int kSceneFrameIntervalUs = 33333;
 

@@ -131,6 +131,55 @@ else
   bad "docs/06 的测试文件数不是 $actual_files（改了测试就同步文档）"
 fi
 
+# 用例条数没有便宜的机械算法（要真跑 flutter test），所以这里不断言绝对值，
+# 只断言**文档内部自洽**：docs/06 里出现的所有「N 条全绿 / N 条用例 / （N 条」
+# 必须是同一个 N。曾经踩过：正文改了 1481、表头还留着 1468，读者不知道信哪个。
+counts=$(grep -oE '[0-9]+ 条(全绿|用例)' docs/06-实现与验收.md | grep -oE '^[0-9]+' | sort -u)
+if [[ $(echo "$counts" | wc -w) -eq 1 ]]; then
+  ok "docs/06 的用例条数内部自洽（$counts）"
+else
+  bad "docs/06 的用例条数自相矛盾：$(echo $counts | tr '\n' ' ')"
+fi
+
+echo "== 6.1 版本号口径 =="
+# pubspec 的 version 是唯一真相；docs/06 头部的「当前对应 App vX」与 README 必须跟上。
+# 1.7.0 之前这里漂过：pubspec 已是 1.7.0+10，docs/06 头部还写 v1.6。
+pub_ver=$(grep -oE '^version: [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+' pubspec.yaml | sed 's/version: //')
+if grep -qE "当前对应 \*\*App v\Q${pub_ver}\E" docs/06-实现与验收.md 2>/dev/null \
+   || grep -qF "App v${pub_ver}" docs/06-实现与验收.md; then
+  ok "docs/06 头部版本与 pubspec 一致（$pub_ver）"
+else
+  bad "docs/06 头部版本不是 ${pub_ver}（pubspec 是唯一真相）"
+fi
+if grep -qF "${pub_ver}" README.md; then
+  ok "README 版本与 pubspec 一致（$pub_ver）"
+else
+  bad "README 未写当前版本 ${pub_ver}"
+fi
+
+echo "== 6.2 已废弃机制不得写成现状 =="
+# 1.7.0 的教训：场景层从 Ticker 换成 Timer.periodic（Ticker 每 vsync 排帧，
+# 实测 CPU 763%）。改名当天文档里还留着 5 处「Ticker 跟随 vsync 自行节流」，
+# 读起来像现行实现。这类「旧机制名还挂在现状句里」最容易骗到接手的人。
+# 规则：模型文件（01/04）出现 Ticker 必须同时出现「不用」或「被 … 推翻」之类的否定词。
+for f in docs/01-设计文档.md docs/04-算法手册-状态与交互.md; do
+  if grep -q "Ticker" "$f"; then
+    if grep "Ticker" "$f" | grep -qvE "不用|不再|已删|推翻|取代|TickerMode|不能靠"; then
+      bad "$f 仍把 Ticker 写成现行手段（应改为 Timer.periodic）"
+    else
+      ok "$f 提到 Ticker 都带了否定语境"
+    fi
+  else
+    ok "$f 未提 Ticker"
+  fi
+done
+# 场景层实现文件里不该再有 Ticker 机制（TickerMode 是另一个概念，允许）。
+if grep -nE "createTicker|SingleTickerProvider" lib/ui/scene/scene_background.dart >/dev/null 2>&1; then
+  bad "scene_background.dart 又用回了 Ticker（1.7.0 已因为 CPU 763% 换成 Timer.periodic）"
+else
+  ok "scene_background.dart 未使用 Ticker"
+fi
+
 pol_ver=$(grep -oE "kPrivacyPolicyVersion = .[0-9.]+" lib/domain/models/legal_consent.dart | grep -oE "[0-9.]+")
 clauses=$(grep -c "PrivacyClause(" lib/ui/privacy_policy.dart)
 echo "== 7. 隐私政策公开页（P0-3） =="
