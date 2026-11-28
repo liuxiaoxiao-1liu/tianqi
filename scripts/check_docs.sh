@@ -245,6 +245,21 @@ fi
 # 合并后的专题文档必须存在
 [[ -s docs/12-专题-通知验收错误文案.md ]] && ok "合并后的专题文档存在" || bad "缺少 docs/12-专题-通知验收错误文案.md"
 
+echo "== 7.3 写作规则本身必须在位 =="
+# docs/README.md §4 是「文档怎么写」的唯一出处。它一旦被删减或漂掉，
+# 后面所有规则都失去依据，所以这里断言关键章节与关键判据都在。
+for sec in "4.0 唯一的总原则" "4.1 一句话该写在哪" "4.2 每份文档只写这一件事" \
+           "4.3 算法条目模板" "4.4 代码注释与文档的分工" "4.5 硬规则"; do
+  grep -qF "$sec" docs/README.md && ok "README 含「$sec」" || bad "README 缺章节「$sec」"
+done
+# 总原则的那句话必须原样在（它是最容易被"精简"掉的一句）
+grep -qF "代码里能读出来的，文档不写；代码里读不出来的，才写" docs/README.md \
+  && ok "README 保留了总原则原句" \
+  || bad "README 丢了总原则：「代码里能读出来的，文档不写」"
+# 每份文档的职责表必须列到 06/07（核心两份）
+grep -qF "06\` 实现与验收" docs/README.md && grep -qF "07\` 发布待办" docs/README.md \
+  && ok "README 的职责表覆盖 06 与 07" || bad "README 职责表缺 06 或 07"
+
 echo "== 8. 文档三分结构（现状 / 决策 / 过程） =="
 # 2026-11-28 的教训：1.7.0 换掉场景帧驱动后，06 号文档里同时存在
 #   §12「修法是加半拍容差 kFrameAdvanceToleranceUs = 4200」（11-27 写的）
@@ -321,7 +336,9 @@ done
 # 8.5 不写行号
 # 「docs/06 第 14–15 行」这类引用在文档一动就失效（MEMORY.md 里就有一条失效了半年）。
 # 改为按小节定位。
-line_refs=$(grep -rnE 'docs/0[0-9][^ ]* 第 ?[0-9]+' docs/*.md .workbuddy/memory/*.md 2>/dev/null | grep -v 'check_docs')
+# 例外：docs/README.md 是在**讲这条规则本身**，必然要举例，不算违规。
+line_refs=$(grep -rnE 'docs/0[0-9][^ ]* 第 ?[0-9]+' docs/*.md .workbuddy/memory/*.md 2>/dev/null \
+  | grep -v 'check_docs' | grep -v '^docs/README.md:')
 if [[ -z "$line_refs" ]]; then
   ok "文档中无失效风险的行号硬引用"
 else
