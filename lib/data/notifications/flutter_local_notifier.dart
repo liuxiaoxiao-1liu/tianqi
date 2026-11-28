@@ -12,7 +12,7 @@ import 'notification_service.dart';
 
 /// 生产实现：`flutter_local_notifications` 的本地通知（P2-2 每日 + S-3 突变）。
 ///
-/// 方案边界（见 `docs/12-每日通知.md`、`docs/15-功能补全计划.md` S-3）：
+/// 方案边界（见 `docs/12-专题-通知验收错误文案.md` §一、`docs/15-功能补全计划.md` S-3）：
 /// - 纯本地定时，不连服务端；App 被杀/长期没打开时内容停在最后一次成功刷新的数据；
 /// - 每天重复靠 `matchDateTimeComponents: DateTimeComponents.time`，用**城市时区**
 ///   而不是设备时区；
