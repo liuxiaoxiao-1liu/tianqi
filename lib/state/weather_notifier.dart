@@ -60,7 +60,7 @@ class WeatherState {
 /// 合成 ViewData 所需的输入快照。
 ///
 /// 设置变化（单位 / AQI 口径）时必须用同一份输入重算 ViewData，
-/// 否则「改了单位要等下一次加载才生效」——见 06 §5 第 12 条。
+/// 否则「改了单位要等下一次加载才生效」——见 docs/journal/defects.md 第 12 条。
 class _ComposeArgs {
   const _ComposeArgs({
     required this.loc,
