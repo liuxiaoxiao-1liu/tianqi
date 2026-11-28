@@ -272,6 +272,8 @@ DECLARED = {
     "assets/scenes/08_rain_night.webp",
     "assets/scenes/09_snow_night.webp",
     "assets/scenes/10_fog_night.webp",
+    "assets/scenes/11_cloudy_night.webp",
+    "assets/scenes/12_thunder_day.webp",
     "assets/overlays/01_rain.webp",
     "assets/overlays/02_snow.webp",
     "assets/overlays/03_fog.webp",
@@ -291,9 +293,65 @@ def verify() -> int:
         if rel.endswith(".webp") and "/scenes/" in rel and f"'{rel}'" not in text:
             _warn(f"配色表缺 {rel}（跑 palette）")
             bad += 1
+    bad += _check_seams()
     if not bad:
-        print("  素材 / 配色表一致")
+        print("  素材 / 配色表一致，无延展接缝")
     return 0 if bad == 0 else 1
+
+
+def _check_seams(threshold: float = 1.5) -> int:
+    """延展接缝检测：只看「平坦延展区」上沿那一步的亮度跳变。
+
+    来历（2026-11-28）：两张新素材的底部延展曾用「取底部 120 行平均色」，
+    那 120 行里含成排的房屋灯光，平均后被拉亮到 lum≈37，而真正末行只有
+    lum≈23 —— 延展区比它上面更亮，交接处一条水平亮带；随后又在第 2370
+    行硬切过屋顶。两个问题在整图缩略图上都看不出来，必须裁出接缝放大。
+
+    三个实现要点，前两个都写错过、断言因此形同摆设（实测漏掉旧 bug）：
+    1. 「平坦」要用**每通道横向 std** 再对通道平均。直接用
+       `a.std(axis=(1,2))` 会把 R/G/B 之间的色差算进去：纯色延展行的
+       横向差异是 0，但三通道均值不同就有 std≈4.5，平坦区永远认不出来。
+    2. 不能对整张图测「相邻行亮度跳变」：雨丝、雪、天际线本身就有
+       6~13 的正常跳变，那样 8 张好图全判失败。
+    3. 跳变要在**边界附近开窗**测，不能在整段平坦区里取最大：平坦区
+       内部的渐变是正常的，只有上沿那一步才是接缝。
+
+    实测区分度：修正后的两张为 0.24 / 0.16，旧做法为 10.21。
+    """
+    import numpy as np
+    from PIL import Image
+
+    bad = 0
+    for rel in sorted(DECLARED):
+        if not (rel.endswith(".webp") and "/scenes/" in rel):
+            continue
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        a = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+        h = a.shape[0]
+        row_std = a.std(axis=1).mean(axis=1)      # 每通道横向 std → 对通道平均
+        flat = row_std < 2.0
+        y = h - 1
+        while y >= 0 and flat[y]:
+            y -= 1
+        flat_len = h - 1 - y
+        if flat_len < h * 0.03:                   # 无延展区（原生满幅素材）
+            continue
+        boundary = y + 1
+        if boundary <= 0:
+            continue
+        row_lum = a.mean(axis=(1, 2))
+        d1 = np.abs(np.diff(row_lum))
+        lo, hi = max(0, boundary - 8), min(len(d1), boundary + 3)
+        jump = float(d1[lo:hi].max())
+        if jump > threshold:
+            _warn(
+                f"{rel} 延展接缝跳变 {jump:.2f} > {threshold}"
+                f"（平坦区自 y={boundary} 起，占 {flat_len / h * 100:.0f}%）"
+            )
+            bad += 1
+    return bad
 
 
 def glowcheck() -> int:

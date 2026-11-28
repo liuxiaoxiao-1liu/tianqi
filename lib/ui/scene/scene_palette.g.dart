@@ -116,7 +116,7 @@ const Map<String, ArtPalette> kArtPalette = <String, ArtPalette>{
   'assets/scenes/12_thunder_day.webp': ArtPalette(
     width: 1280, height: 2773, inkBand: Color(0xFF3C4C59),
     inkBandNight: Color(0xFF182230),
-    dayWhiteContrast: 8.89, dayInkContrast: 1.96, nightWhiteContrast: 16.05,
+    dayWhiteContrast: 8.88, dayInkContrast: 1.96, nightWhiteContrast: 16.04,
     glowX: -1.0000, glowY: -1.0000, glowStrength: 0.0000,
   ),
 };
