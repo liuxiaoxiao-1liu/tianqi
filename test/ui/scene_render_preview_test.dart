@@ -80,6 +80,16 @@ Future<void> _render(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('渲染预览：晴昼天空平移两端（核对云是否真的移动、地面是否不动）', () async {
+    // 平移周期 48s，sin 在 1/4 与 3/4 周期处取到 ±1，是两个极限位。
+    await _render('06-sky-drift-left', SceneChapter.clear,
+        night: false, time: 12);
+    await _render('07-sky-drift-right', SceneChapter.clear,
+        night: false, time: 36);
+    await _render('08-sky-drift-cloudy', SceneChapter.cloudy,
+        night: false, time: 36);
+  });
+
   test('渲染预览：晴昼/晴夜（含星空与光晕）/ 雨夜', () async {
     // 晴昼：t=20 秒时缓推正好放到最大（40 秒周期的一半），太阳光晕也最亮。
     await _render('01-clear-day-zoompeak', SceneChapter.clear,

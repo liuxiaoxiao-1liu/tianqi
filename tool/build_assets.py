@@ -354,6 +354,45 @@ def _check_seams(threshold: float = 1.5) -> int:
     return bad
 
 
+def skydrift() -> int:
+    """把天空平移的地平线标定位置画成横线，输出到 /tmp 供肉眼核对。
+
+    自动检测地平线在这个项目里失败了三次（光晕两次、地平线一次）：
+    逐行横向标准差、亮度梯度、天际线检测都被雨丝/雾带/远景楼群骗过。
+    所以这里不假装能自动算，只负责「把标定值画出来，让人一眼看对不对」。
+    """
+    from PIL import Image, ImageDraw
+
+    import re as _re
+
+    src = os.path.join(ROOT, "lib/ui/scene/scene_sky_drift.dart")
+    text = open(src, encoding="utf-8").read()
+    body = text[text.index("kSkyDriftHorizon"):]
+    body = body[body.index("{"):body.index("};")]
+    points = _re.findall(r"'(assets/scenes/[^']+)'\s*:\s*([0-9.]+)", body)
+    if not points:
+        _warn("没读到 kSkyDriftHorizon 标定表")
+        return 1
+
+    for rel, frac in points:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            _warn(f"缺素材 {rel}")
+            continue
+        im = Image.open(path).convert("RGB")
+        w, h = im.size
+        im = im.resize((w // 4, h // 4), Image.LANCZOS)
+        W, H = im.size
+        d = ImageDraw.Draw(im)
+        y = int(H * float(frac))
+        d.line([(0, y), (W, y)], fill=(255, 0, 0), width=3)
+        d.text((6, max(0, y - 14)), f"horizon={frac}", fill=(255, 0, 0))
+        out = f"/tmp/skydrift-{os.path.basename(rel)}.png"
+        im.save(out)
+        print(f"  {rel}  horizon={frac}  → {out}")
+    return 0
+
+
 def glowcheck() -> int:
     """把 GLOW_POINTS 的标定位置画成十字，输出到 /tmp 供肉眼核对。
 
@@ -388,7 +427,7 @@ def glowcheck() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["pack", "palette", "all", "verify", "glowcheck"])
+    ap.add_argument("action", choices=["pack", "palette", "all", "verify", "glowcheck", "skydrift"])
     args = ap.parse_args()
     if args.action in ("pack", "all"):
         pack()
@@ -396,6 +435,8 @@ def main() -> int:
         palette()
     if args.action == "glowcheck":
         return glowcheck()
+    if args.action == "skydrift":
+        return skydrift()
     if args.action in ("verify", "all"):
         return verify()
     return 0

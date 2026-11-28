@@ -12,6 +12,7 @@ import '../material.dart';
 import '../u05_budget.dart';
 import 'art_book.dart';
 import 'scene_atmosphere.dart';
+import 'scene_sky_drift.dart';
 import 'scene_types.dart';
 
 class ScenePainter extends CustomPainter {
@@ -64,12 +65,16 @@ class ScenePainter extends CustomPainter {
         prev != null && prevImg != null && prev.scenePath != cur.scenePath;
 
     // 旧画面垫底 → 新画面按进度叠上来（同路径的昼夜切换不重复画整图）。
+    // 过渡期不画天空漂移：两套天空带同时平移会互相咬，且过渡只有 350ms。
     Rect? curRect;
     if (crossFade) {
       _paintPhoto(canvas, size, prevImg, alpha: 1, tx: tx, ty: ty);
       curRect = _paintPhoto(canvas, size, curImg, alpha: t, tx: tx, ty: ty);
     } else {
       curRect = _paintPhoto(canvas, size, curImg, alpha: 1, tx: tx, ty: ty);
+      if (curRect != null && !reduceMotion && !debugDisableSkyDrift) {
+        _paintSkyDrift(canvas, curImg, cur.scenePath, dest: curRect);
+      }
     }
 
     // 夜间压暗：只有「没有夜景素材」的章节需要，且随过渡插值（多云日→夜不再突兀变黑）。
@@ -171,6 +176,64 @@ class ScenePainter extends CustomPainter {
         ..color = Colors.white.withValues(alpha: alpha),
     );
     return dest;
+  }
+
+  /// 天空带水平往复平移：让白天的云看起来真的在飘。
+  ///
+  /// 只在 [kSkyDriftHorizon] 标定过的素材上生效（晴昼、多云、多云夜）。
+  /// 画法：把素材**地平线以上**的那一条按 [kSkyDriftZoom] 横向放大后平移到
+  /// 同一个落点矩形上，再用垂直渐变把它淡出到原图——渐变终点正好是地平线，
+  /// 所以地平线以下逐像素不动（实测 diff = 0.00）。
+  ///
+  /// 平移用正弦往复、永不回绕，因此不需要左右无缝；这是刻意的选择，
+  /// 原因写在 `scene_sky_drift.dart` 头部。
+  ///
+  /// reduceMotion 时**整层不画**（调用方已经拦掉），不是「画但停住」：
+  /// Ticker 停掉后 `controller.time` 冻在某个相位，画出来就是一张永久偏移
+  /// 且放大过的天空——静止但错位，比不动更糟。
+  void _paintSkyDrift(
+    Canvas canvas,
+    ui.Image scene,
+    String path, {
+    required Rect dest,
+  }) {
+    final double? horizon = skyDriftHorizonFor(path);
+    if (horizon == null) return;
+
+    final double bandH = dest.height * horizon;
+    if (bandH <= 1) return;
+    final Rect bandDest = Rect.fromLTWH(dest.left, dest.top, dest.width, bandH);
+
+    // 源：整幅宽 × 地平线以上的一条。横向除以 ZOOM 让它画出来是放大的。
+    final double srcW = scene.width / kSkyDriftZoom;
+    final double slack = (scene.width - srcW) / 2;
+    final double pan = skyDriftOffsetAt(controller.time);
+    final Rect src = Rect.fromLTWH(
+      slack + pan * slack,
+      0,
+      srcW,
+      scene.height * horizon,
+    );
+
+    canvas.saveLayer(bandDest, Paint());
+    canvas.drawImageRect(
+      scene,
+      src,
+      bandDest,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    // 垂直遮罩：0.62 处仍为不透明，到带底完全透明 → 与原图无缝衔接。
+    canvas.drawRect(
+      bandDest,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          Offset(0, bandDest.top + bandH * kSkyDriftFadeStart),
+          Offset(0, bandDest.bottom),
+          <Color>[Colors.white, Colors.transparent],
+        ),
+    );
+    canvas.restore();
   }
 
   void _paintOverlayLayer(
