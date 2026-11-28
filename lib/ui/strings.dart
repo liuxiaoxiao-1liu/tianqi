@@ -143,6 +143,22 @@ abstract final class UiStrings {
   static const String changeKindsTitle = '提醒哪些变化';
   static const String changePermissionDenied = '未授予通知权限，天气提醒不会弹出。请在系统设置中允许通知。';
   static const String changePermissionHint = '系统通知权限未开启，提醒不会显示。';
+
+  // 1.5.0 后台可靠性：国产 ROM 会压住后台任务，用户看到的是「开关亮着却收不到」。
+  static const String backgroundLimitTitle = '让提醒更可靠';
+  static const String backgroundLimitBody =
+      '清理后台后，已排的提醒仍会响；但新的天气变化需要 App 至少偶尔打开一次。'
+      '部分系统会限制后台运行，请允许晴岚天气在后台运行。';
+  static const String backgroundLimitBattery = '关闭电池优化';
+  static const String backgroundLimitAutoStart = '允许自启动';
+  static const String backgroundLimitAppDetails = '应用设置';
+  static const String backgroundLimitBatteryList =
+      '这个系统没有提供一键授权框，已打开电池优化列表——请在列表里找到「晴岚天气」并选择「不限制」。';
+  static const String backgroundLimitFallback =
+      '这个系统的自启动页不对外开放，已打开应用信息页——请在其中的「电池」或「后台管理」里允许。';
+  static const String backgroundLimitOpenFailed = '没能打开系统设置，请手动到「设置 → 应用 → 晴岚天气」里允许后台运行。';
+  static const String backgroundLimitOemNote =
+      '检测到常见国产系统，建议同时在系统设置里允许「自启动」并设为「无限制」。';
   static String changeScheduledCount(int n) => '已安排 $n 条提醒';
   static const String changeNoScheduled = '当前没有需要提醒的变化';
   static String changeNextUp(String title) => '最近一条：$title';
@@ -186,12 +202,12 @@ abstract final class UiStrings {
   static const String sceneBackgroundHint = '关闭后使用渐变背景，更省电。';
   static const String aboutEntry = '关于天气与数据来源';
   static const String version = '版本';
-  static const String appVersion = '1.4.0';
+  static const String appVersion = '1.7.0';
   static const String changelogTitle = '更新日志';
   static const String licensesTitle = '开源许可';
 
   static const String diagnosticsExport = '导出诊断包';
-  static const String diagnosticsExportSubtitle = '版本、缓存、预算与最近错误（不含坐标与城市名）';
+  static const String diagnosticsExportSubtitle = '版本、缓存、后台权限与最近错误（不含坐标与城市名）';
   static const String diagnosticsCopied = '诊断包已复制到剪贴板';
   static const String diagnosticsFailed = '诊断包导出失败';
 
@@ -235,6 +251,33 @@ abstract final class UiStrings {
   static const String consentPointData = '不收集账号、设备标识、位置历史与使用行为，不做任何统计上报。';
   static const String consentPointCamera =
       '加速度计只用于「写实背景」的视差，读数不落盘、不出设备；关闭写实背景后即停止读取。';
+  // 1.6.0 首启权限引导
+  static const String permissionIntroTitle = '还需要几项权限';
+  static const String permissionIntroSubtitle =
+      '下面 3 项会弹出系统授权框，逐一点「允许」即可。'
+      '都可以跳过，之后在设置里随时能开。';
+  static const String permissionIntroNotificationTitle = '通知';
+  static const String permissionIntroNotificationReason =
+      '天气突变提醒（下雨、骤降温、大风、预警）需要用通知告诉你。';
+  static const String permissionIntroNotificationNote = '拒绝后不会收到任何提醒。';
+  static const String permissionIntroLocationTitle = '定位';
+  static const String permissionIntroLocationReason =
+      '用当前位置取天气。没有定位也能手动添加城市。';
+  static const String permissionIntroLocationNote = '坐标只存在本机，不上传。';
+  static const String permissionIntroBatteryTitle = '电池优化';
+  static const String permissionIntroBatteryReason =
+      '允许后台运行，清理后台后提醒仍然能送达。';
+  static const String permissionIntroBatteryNote = '不来自 Android 的普通权限，是省电策略。';
+  static const String permissionIntroNormalNote =
+      '其余权限（联网、震动、开机自启、前台服务等）属于安装时自动授予的普通权限，'
+      '系统不会弹框，也无法由 App 触发申请。';
+  static const String permissionIntroRunning = '正在申请…';
+  static const String permissionIntroEnter = '进入应用';
+  static const String permissionIntroSkip = '稍后再说';
+  static const String permissionIntroGranted = '已允许';
+  static const String permissionIntroDenied = '已跳过';
+  static const String permissionIntroLaterNote = '随时可在设置里修改。';
+
   static const String consentMore = '阅读完整隐私政策';
   static const String consentAgree = '同意并继续';
   static const String consentBrowseOnly = '仅浏览，不使用定位';

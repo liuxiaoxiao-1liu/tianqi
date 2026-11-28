@@ -57,7 +57,7 @@
 | `android.permission.RECEIVE_BOOT_COMPLETED` | 普通 | 重启后恢复本地定时通知（插件 receiver） | 无需用户授权 |
 | `android.permission.VIBRATE` | 普通 | 通知震动（随插件合入） | 无需用户授权 |
 | `android.permission.WAKE_LOCK` | 普通 | 后台每小时轮询官方预警时短暂唤醒 CPU（随 `workmanager` → AndroidX WorkManager 合入）；只在任务执行期持有，任务结束即释放 | 无需用户授权 |
-| `android.permission.ACCESS_NETWORK_STATE` | 普通 | 「现在有没有网」——WorkManager 的 `NetworkType.connected` 约束靠它判断；**不读取任何网络内容**（随 `workmanager` 合入） | 无需用户授权 |
+| `android.permission.ACCESS_NETWORK_STATE` | 普通 | 「现在有没有网」——WorkManager 的 `NetworkType.connected` 约束与 C-11 的「网络恢复重试」都靠它判断；**不读取任何网络内容**（1.5.0 起由本应用 manifest **显式声明**，此前只靠 `workmanager` 合入） | 无需用户授权 |
 | `android.permission.FOREGROUND_SERVICE` | 普通 | AndroidX WorkManager 的声明（库自带）；普通后台任务不会启动前台服务，**不常驻通知栏** | 无需用户授权 |
 | `android.permission.FOREGROUND_SERVICE_SHORT_SERVICE` | 普通 | Android 14+ 对 `shortService` 类型的声明（库自带，仅「加急任务」用得到，本项目未使用加急任务） | 无需用户授权 |
 
@@ -135,3 +135,26 @@ adb logcat -s flutter | grep '\[S-6\]'
 # 3) 强制跑一次（WorkManager 调试用；需要应用可调试）
 adb shell cmd jobscheduler run -f com.qinglan.weather 0
 ```
+
+
+## 附：1.5.0 新增的原生平台通道（无第三方依赖）
+
+后台可靠性与设备状态走自建 MethodChannel，**未引入任何新依赖**，运行时依赖数仍为 11：
+
+| 通道 | 文件 | 用途 | 涉及系统 API |
+|---|---|---|---|
+| `com.qinglan.weather/background_limit` | `BackgroundLimit.kt` | 检测电池优化/后台限制，跳转系统设置 | `PowerManager.isIgnoringBatteryOptimizations`、`ActivityManager.isBackgroundRestricted`、`Settings.ACTION_*` |
+| `com.qinglan.weather/device_state` | `DeviceState.kt` | 读省电模式与真实网络连通性 | `PowerManager.isPowerSaveMode`、`ConnectivityManager.getNetworkCapabilities` |
+
+两点合规说明：
+
+1. **申请** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（普通权限，无运行时弹窗）。
+   用途与必要性：天气突变提醒依赖系统闹钟与 WorkManager，被电池优化压住就会
+   「开关亮着却收不到通知」——这正是用户反馈的问题。声明的唯一目的是让
+   `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 弹出**系统原生授权框**，
+   由用户点「允许」；不声明时系统会静默降级成列表页，实测 ColorOS 即如此。
+   - 国内商店：一般无额外要求。
+   - Google Play：如需上架，须在「敏感权限声明」中按上述理由申报。
+   - 拒绝不影响可用性：卡片会一直提示，用户可随时去系统设置手动放行。
+2. `ACCESS_NETWORK_STATE` 是读连通性的前置权限，**1.5.0 起在 manifest 显式声明**（原先靠 workmanager 合入，见上表），
+   本次没有新增权限。

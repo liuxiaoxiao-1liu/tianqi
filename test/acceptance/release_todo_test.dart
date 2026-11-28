@@ -320,11 +320,29 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
+      // 1.6.0 起「同意」之后多了一页权限引导：定位申请发生在那一页
+      // （`ensurePermission`，不是 `currentPosition`）。因此这里检查
+      // 「引导页出现」→「跑完后确实申请了权限」→「进主屏」。
       await tester.tap(find.text(UiStrings.consentAgree));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 300));
 
-      expect(source.positionCalls, greaterThan(0), reason: '同意后应申请定位');
+      expect(
+        find.text(UiStrings.permissionIntroTitle),
+        findsOneWidget,
+        reason: '同意后应先进入权限引导页',
+      );
+
+      // 推完引导页的逐项申请（每项之间有 350ms 缓冲）。
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      expect(
+        source.permissionCalls,
+        greaterThan(0),
+        reason: '同意后应申请定位（在权限引导页里）',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -6,6 +6,7 @@ import '../data/api/qweather_config.dart';
 import '../data/cache/cache_store.dart';
 import '../data/cache/key_value_store.dart';
 import '../data/health/provider_health.dart';
+import '../data/health/request_budget.dart';
 import '../data/location/location_service.dart';
 import '../data/location/position_source.dart';
 import '../data/provider/qweather_provider.dart';
@@ -54,13 +55,19 @@ class ProviderFactory {
     required Clock clock,
     required ProviderHealthTracker health,
     QWeatherApi? qweather,
+    RequestBudget? budget,
   }) => WeatherRepository(
     provider: provider,
     cache: cache,
     clock: clock,
     health: health,
     qweather: qweather,
+    budget: budget,
   );
+
+  /// E-04 请求预算（1.5.0 起持久化：日/月计数落到本机键值存储）。
+  RequestBudget requestBudget({required Clock clock, KeyValueStore? store}) =>
+      RequestBudget(clock: clock, store: store);
 
   WeatherProvider weatherProvider({QWeatherApi? api, TimeBase? timeBase}) =>
       QWeatherProvider(api: api, timeBase: timeBase);

@@ -172,6 +172,9 @@ class FakePositionSource implements PositionSource {
 
   int positionCalls = 0;
 
+  /// [ensurePermission] 被调用了几次（1.6.0 权限引导直接调它，不取坐标）。
+  int permissionCalls = 0;
+
   @override
   Future<bool> isServiceEnabled() async => serviceEnabled;
 
@@ -184,7 +187,10 @@ class FakePositionSource implements PositionSource {
   int openSettingsCalls = 0;
 
   @override
-  Future<bool> ensurePermission() async => permissionGranted;
+  Future<bool> ensurePermission() async {
+    permissionCalls++;
+    return permissionGranted;
+  }
 
   @override
   Future<GeoPoint?> currentPosition({

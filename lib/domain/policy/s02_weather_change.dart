@@ -167,14 +167,29 @@ const int kDedupeBucketSeconds = 900;
 /// 通知提前量（秒）：在这些时刻**之前**多久提醒。
 ///
 /// 降雨要早（让人收衣服/带伞），温度与大风可以稍晚。
+///
+/// **1.5.0 修正：最小提前量不得低于 [kMinNotifyLeadSeconds]。**
+///
+/// 原实现里 `rainEnding` 只提前 5 分钟、`rainStarting` 10 分钟，而排程用的是
+/// `inexactAllowWhileIdle`——Doze/省电下系统可能延后 15 分钟以上。也就是说
+/// 「雨要停了」这条提醒，系统稍一延迟就**落在事件之后**，用户收到时雨早停了。
+/// 注释里「提前量本身就是缓冲」的假设，对 30 分钟档成立，对 5/10 分钟档不成立。
+///
+/// 现在统一抬到 ≥15 分钟：既仍然早于事件，又留出系统抖动的余量。
+/// 不改成精确闹钟（需要 `SCHEDULE_EXACT_ALARM` 权限，Android 14 起要审核豁免，
+/// 对一个天气提醒不值得）。
+const int kMinNotifyLeadSeconds = 15 * 60;
+
 const Map<WeatherChangeKind, int> kNotifyLeadSeconds =
     <WeatherChangeKind, int>{
-      WeatherChangeKind.rainStarting: 10 * 60,
-      WeatherChangeKind.rainEnding: 5 * 60,
+      // 原来 10 分钟 → 抬到 15：必须晚于 inexact 的最大抖动。
+      WeatherChangeKind.rainStarting: kMinNotifyLeadSeconds,
+      // 原来 5 分钟（比系统的延迟还短）→ 15。
+      WeatherChangeKind.rainEnding: kMinNotifyLeadSeconds,
       WeatherChangeKind.temperatureDrop: 30 * 60,
       WeatherChangeKind.temperatureRise: 30 * 60,
       WeatherChangeKind.strongWind: 30 * 60,
-      WeatherChangeKind.lowVisibility: 15 * 60,
+      WeatherChangeKind.lowVisibility: kMinNotifyLeadSeconds,
       WeatherChangeKind.airQualityWorse: 60 * 60,
       WeatherChangeKind.officialAlert: 0,
     };

@@ -191,7 +191,9 @@ void main() {
       final small = KeyValueCacheStore(store: store, clock: clock, capacity: 2);
       await small.write(snapshot(lat: 30.294)); // A
       await small.write(snapshot(lat: 31.294)); // B
-      clock.advance(10);
+      // 1.5.0：lastAccess 写入有 60s 节流（读路径不再每次写盘），
+      // 所以要让「触碰」生效必须跨过这个窗口。
+      clock.advance(70);
       await small.read(keyFor(30.294)); // 触碰 A
       await small.write(snapshot(lat: 32.294)); // C
       final keys = await small.cachedKeys();

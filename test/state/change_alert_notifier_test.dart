@@ -376,13 +376,17 @@ void main() {
       await env.subject.evaluate(minutely: farRain);
       final int firstId = env.notifier.lastChangeSchedule!.scheduledIds.single;
 
-      // 10 分钟后刷新：雨提前到 25 分钟后 → 提醒时刻前移 30min（> 900s）。
+      // 10 分钟后刷新：雨提前到 40 分钟后 → 提醒时刻前移 20min（1200s > 900s）。
+      //
+      // 注意：1.5.0 起提前量抬到 15 分钟（原来 10 分钟短于 inexact 闹钟的
+      // 系统抖动，提醒可能落在事件之后）。因此这里的「雨」必须仍处在
+      // 「发生时刻 − 15 分钟」之后，否则会被「不排过去时刻」的守卫跳过。
       final int later = kNow + 10 * 60;
       final List<MinutelyPoint> nearer = List<MinutelyPoint>.generate(
         8,
         (int i) => MinutelyPoint(
           time: later + i * 900,
-          precipMm: i >= 1 ? 0.5 : 0,
+          precipMm: i >= 2 ? 0.5 : 0,
           probPct: 0,
         ),
       );

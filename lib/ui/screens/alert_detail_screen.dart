@@ -33,62 +33,71 @@ class AlertDetailScreen extends StatelessWidget {
           UiSpacing.xxl,
         ),
         children: <Widget>[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: UiSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: UiSpacing.sm,
-                      vertical: UiSpacing.xxs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: background,
-                      borderRadius: BorderRadius.circular(UiRadius.pill),
-                    ),
-                    child: Text(
-                      '${_severityLabel(alert.severity)}预警',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: onColor,
-                        fontWeight: FontWeight.w600,
+          // 1.5.0 无障碍：整块头部合成一个语义节点，读屏用户一次就能听到
+          // 「红色预警 · 发布机构 · 标题」，而不是逐个碎片念。
+          Semantics(
+            label:
+                '${_severityLabel(alert.severity)}预警'
+                '${alert.source.isEmpty ? '' : '，发布机构 ${alert.source}'}'
+                '，${alert.title}',
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Wrap(
+                  spacing: UiSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: UiSpacing.sm,
+                        vertical: UiSpacing.xxs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(UiRadius.pill),
+                      ),
+                      child: Text(
+                        '${_severityLabel(alert.severity)}预警',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: onColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
+                    if (alert.source.isNotEmpty)
+                      Text(
+                        '${UiStrings.alertSourcePrefix}：${alert.source}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: UiSpacing.md),
+                SelectableText(
+                  alert.title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
                   ),
-                  if (alert.source.isNotEmpty)
-                    Text(
-                      '${UiStrings.alertSourcePrefix}：${alert.source}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: UiSpacing.md),
-              SelectableText(
-                alert.title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
                 ),
-              ),
-              const SizedBox(height: UiSpacing.sm),
-              _MetaLine(
-                label: UiStrings.alertIssuedAt,
-                value: _time(alert.issuedAt),
-              ),
-              _MetaLine(
-                label: UiStrings.alertEffectiveUntil,
-                value: _time(alert.endAt == 0 ? null : alert.endAt),
-              ),
-              if (alert.eventCode.isNotEmpty)
+                const SizedBox(height: UiSpacing.sm),
                 _MetaLine(
-                  label: UiStrings.alertEventCode,
-                  value: alert.eventCode,
+                  label: UiStrings.alertIssuedAt,
+                  value: _time(alert.issuedAt),
                 ),
-            ],
+                _MetaLine(
+                  label: UiStrings.alertEffectiveUntil,
+                  value: _time(alert.endAt == 0 ? null : alert.endAt),
+                ),
+                if (alert.eventCode.isNotEmpty)
+                  _MetaLine(
+                    label: UiStrings.alertEventCode,
+                    value: alert.eventCode,
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: UiSpacing.md),
           const Hairline(),

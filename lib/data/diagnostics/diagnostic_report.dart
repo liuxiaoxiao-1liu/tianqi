@@ -23,6 +23,9 @@ String buildDiagnosticReport({
   required String? lastErrorKind,
   required String? lastErrorMessage,
   required List<String> degradedNotes,
+  List<String> errorLogLines = const <String>[],
+  bool? backgroundHealthy,
+  String? backgroundManufacturer,
 }) {
   final buffer = StringBuffer()
     ..writeln('晴岚天气 · 诊断包')
@@ -57,9 +60,27 @@ String buildDiagnosticReport({
     ..writeln('[降级标记]')
     ..writeln(degradedNotes.isEmpty ? '无' : degradedNotes.join('、'))
     ..writeln()
+    ..writeln('[后台权限]')
+    ..writeln(_backgroundLine(backgroundHealthy, backgroundManufacturer))
+    ..writeln()
+    ..writeln('[最近错误记录]')
+    ..writeln(
+      errorLogLines.isEmpty ? '无' : errorLogLines.map((l) => '- $l').join('\n'),
+    )
+    ..writeln()
     ..writeln('—— 本报告不含坐标、城市名、API Key 与缓存内容。');
 
   return buffer.toString();
+}
+
+/// 后台权限一行：`正常` / `被电池优化限制（Xiaomi）` / `未知`。
+String _backgroundLine(bool? healthy, String? manufacturer) {
+  if (healthy == null) return '未知（平台未提供）';
+  if (healthy) return '正常（未被电池优化或后台限制）';
+  final oem = (manufacturer == null || manufacturer.isEmpty)
+      ? ''
+      : '（$manufacturer）';
+  return '受限$oem：可能压住定时提醒与后台轮询';
 }
 
 String _fmt(int epochSeconds) {

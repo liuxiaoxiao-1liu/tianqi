@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # release 构建：按 ABI 拆分，单 ABI ≤ 25MB（E-01）
 #
-# 两种凭据模式（P0-7）：
-#   1) 代理模式（发布必须）：QWEATHER_PROXY=https://xxx.workers.dev scripts/build_release.sh
-#      → APK 里没有 API KEY，反编译也拿不到。
-#   2) 直连模式（仅本地自用/调试）：scripts/build_release.sh
-#      → 需要 QWEATHER_KEY，Key 会被编译进 libapp.so。
+# 凭据模式（P0-7，现行 = 直连 + 和风官方「Android 应用限制」）：
+#   发布：scripts/build_release.sh
+#     → 需要 QWEATHER_HOST + QWEATHER_KEY。Key 会被编译进 libapp.so，但和风控制台按
+#       「包名 + 签名证书 SHA-1」做了白名单（请求头 X-Android-Package-Name / X-Android-Cert），
+#       别人提取出 Key 装进自己的 APK 也用不了。
+#   备选（已停用，见 docs/11）：QWEATHER_PROXY=https://... scripts/build_release.sh
+#     → APK 里没有 API KEY，但要自己养一台常在线服务器 + 续期证书，个人自用不划算。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
@@ -22,9 +24,9 @@ if [[ -n ${QWEATHER_PROXY:-} ]]; then
   DEFINES+=(--dart-define=QWEATHER_PROXY="$QWEATHER_PROXY")
   echo "凭据模式：转发层（APK 不含 API KEY）"
 else
-  : "${QWEATHER_KEY:?缺少 QWEATHER_KEY（或改用 QWEATHER_PROXY 走转发层）}"
+  : "${QWEATHER_KEY:?缺少 QWEATHER_KEY（见 tool/qweather.env.example）}"
   DEFINES+=(--dart-define=QWEATHER_KEY="$QWEATHER_KEY")
-  echo "凭据模式：直连和风（KEY 会进 APK，仅限自用/调试）"
+  echo "凭据模式：直连和风 + Android 应用限制（包名/签名白名单，发布用这个）"
 fi
 
 # 正式签名凭据由 android/key.properties 提供（不入库）。

@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/health/request_budget.dart';
 import 'domain/models/settings.dart';
 import 'domain/policy/s02_weather_change.dart';
 import 'domain/view/view_data.dart';
@@ -10,6 +11,7 @@ import 'domain/widgets/home_widget_data.dart';
 import 'state/alert_poll_notifier.dart';
 import 'state/change_alert_notifier.dart';
 import 'state/notification_notifier.dart';
+import 'state/permission_intro_notifier.dart';
 import 'state/providers.dart';
 import 'state/scheduler.dart';
 import 'state/weather_notifier.dart';
@@ -18,6 +20,7 @@ import 'ui/material.dart';
 import 'ui/navigation/app_route_observer.dart';
 import 'ui/navigation/notification_tap_bridge.dart';
 import 'ui/screens/consent_screen.dart';
+import 'ui/screens/permission_intro_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/strings.dart';
 import 'ui/theme/app_theme.dart';
@@ -34,25 +37,49 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
     with WidgetsBindingObserver {
   late final RefreshScheduler _scheduler;
 
+  /// 预算对象的直接引用：`dispose()` 里不能再用 `ref`（widget 已卸载），
+  /// 所以启动时就把它存下来，退出时直接 flush。
+  late final RequestBudget _budget;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final interval = ref.read(settingsProvider).refreshIntervalMinutes;
     // P1-1：日预算上限必须跟着刷新间隔走，否则 15 分钟档半天就把额度烧完。
-    ref.read(repositoryProvider).budget.configureForInterval(interval);
+    final budget = ref.read(repositoryProvider).budget;
+    _budget = budget;
+    budget.configureForInterval(interval);
+    // 1.5.0：把上次运行留下的日/月计数读回来。不 await——
+    // 首帧不该等一次磁盘读；计数只是节流参考，晚几百毫秒生效没有影响。
+    unawaited(budget.restore());
     _scheduler = RefreshScheduler(
-      refresh: ({bool force = true}) =>
-          ref.read(weatherNotifierProvider.notifier).refresh(force: force),
+      // P0-4 兜底：调度器从 App 启动就在跑，而同意页是它的子页面——
+      // 「撤销同意 → 切后台 → 回前台」这条路上，age 早就超过 TTL，
+      // 定时器也可能刚好走到点。无论谁触发，没有同意就一次请求都不发。
+      refresh: ({bool force = true}) {
+        if (!mounted) return Future<void>.value();
+        if (!ref.read(consentProvider).isDecided) return Future<void>.value();
+        return ref.read(weatherNotifierProvider.notifier).refresh(force: force);
+      },
       intervalMinutes: interval,
+      // 1.5.0：省电 / 网络状态走原生通道（零新增依赖）；
+      // 此处注入 provider 实例，测试里可以整体替换成假实现。
+      deviceState: ref.read(deviceStateSourceProvider),
     );
     _scheduler.start();
+  }
+
+  /// 把 E-04 计数写回本机（1.5.0）。
+  void _flushBudget() {
+    unawaited(_budget.flush());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _scheduler.dispose();
+    _flushBudget();
     super.dispose();
   }
 
@@ -80,6 +107,8 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
         _scheduler.onBackground();
+        // 进后台是写盘的好时机：此后进程随时可能被系统回收。
+        _flushBudget();
       case AppLifecycleState.inactive:
         break;
     }
@@ -119,8 +148,18 @@ class _WeatherAppState extends ConsumerState<WeatherApp>
   }
 }
 
-/// 首启隐私门（P0-4）：未做选择前不构建主屏，因此不会先发定位/网络请求。
-/// 选择结果由 [consentProvider] 持久化，政策版本变化会重新征求同意。
+/// 首启三段门（P0-4 + 1.6.0 权限引导）。
+///
+/// ```
+/// 隐私同意页 → 权限引导页 → 主屏
+/// ```
+///
+/// **顺序不能反**：权限引导里要申请定位，而 P0-4 的验收断言是
+/// 「同意前 positionCalls == 0」。同意前弹定位框等于「先收集后同意」，
+/// 是隐私合规红线（也踩了项目自己的测试）。
+///
+/// 权限引导只在**首启走一次**：走完（含跳过）就记标记，之后政策改版
+/// 只重放同意页，不重放权限引导——权限系统自己记得授权结果，重放只会打扰用户。
 class ConsentGate extends ConsumerWidget {
   const ConsentGate({super.key});
 
@@ -129,6 +168,13 @@ class ConsentGate extends ConsumerWidget {
     final consent = ref.watch(consentProvider);
     if (!consent.isLoaded) return const _LaunchPlaceholder();
     if (!consent.isDecided) return const ConsentScreen();
+
+    final intro = ref.watch(permissionIntroProvider);
+    if (!intro.isLoaded) return const _LaunchPlaceholder();
+    // 「仅浏览」不上定位，但仍会走权限引导（通知与电池优化一样需要问）；
+    // 定位那一项在页面内部会因为未同意而直接判为跳过（见 grant 实现）。
+    if (intro.isPending) return const PermissionIntroScreen();
+
     return const _HomeShell();
   }
 }

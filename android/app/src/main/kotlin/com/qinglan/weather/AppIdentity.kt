@@ -3,6 +3,7 @@ package com.qinglan.weather
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
@@ -60,7 +61,9 @@ object AppIdentityBridge {
             digest.update(first.toByteArray())
             digest.digest().joinToString(":") { "%02X".format(it.toInt() and 0xFF) }
         } catch (e: Exception) {
-            // 取不到就当没配置应用限制，直连仍然工作。
+            // 取不到就当没配置「Android 应用限制」，直连仍然工作——但要留痕，
+            // 否则和风返回 403 时无从判断是没配置还是算 SHA-1 失败。
+            Log.w("QinglanWeather", "读取签名指纹失败", e)
             ""
         }
     }

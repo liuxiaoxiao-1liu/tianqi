@@ -4,9 +4,13 @@ import '../core/clock.dart';
 import '../core/random.dart';
 import '../data/api/app_identity.dart';
 import '../data/api/qweather_api.dart';
+import '../data/background/background_limit.dart';
 import '../data/cache/cache_store.dart';
 import '../data/cache/key_value_store.dart';
+import '../data/device/device_state.dart';
+import '../data/diagnostics/error_log.dart';
 import '../data/health/provider_health.dart';
+import '../data/health/request_budget.dart';
 import '../data/location/location_service.dart';
 import '../data/location/position_source.dart';
 import '../data/notifications/flutter_local_notifier.dart';
@@ -89,6 +93,41 @@ final weatherProviderProvider = Provider<WeatherProvider>(
       ),
 );
 
+/// 设备状态（省电模式 / 网络连通性）读取（1.5.0）。
+///
+/// 给 C-11 的两条此前无数据源的策略供数据：低电量降频、网络恢复重试。
+final deviceStateSourceProvider = Provider<DeviceStateSource>(
+  (ref) => const PlatformDeviceStateSource(),
+);
+
+/// 后台运行限制（电池优化 / 自启动）的读取与引导（1.5.0）。
+///
+/// 与 S-6 后台轮询直接相关：被系统限制时，周期任务会被压住甚至不执行。
+final backgroundLimitSourceProvider = Provider<BackgroundLimitSource>(
+  (ref) => const PlatformBackgroundLimitSource(),
+);
+
+/// 本机错误记录（1.5.0）：由 `main()` 在启动时装好三层捕获后注入。
+///
+/// 默认实例也能用（读不到就是空清单），所以测试与桌面环境不需要额外 override。
+final errorLogProvider = Provider<ErrorLogStore>(
+  (ref) => ErrorLogStore(
+    store: ref.watch(keyValueStoreProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// E-04 请求预算：1.5.0 起计数持久化到本机键值存储，
+/// 杀进程重开后不再归零（此前「日上限」只在单次运行内有效）。
+final requestBudgetProvider = Provider<RequestBudget>(
+  (ref) => ref
+      .watch(factoryProvider)
+      .requestBudget(
+        clock: ref.watch(clockProvider),
+        store: ref.watch(keyValueStoreProvider),
+      ),
+);
+
 final repositoryProvider = Provider<WeatherRepository>(
   (ref) => ref
       .watch(factoryProvider)
@@ -98,6 +137,7 @@ final repositoryProvider = Provider<WeatherRepository>(
         clock: ref.watch(clockProvider),
         health: ref.watch(providerHealthProvider),
         qweather: ref.watch(qweatherApiProvider),
+        budget: ref.watch(requestBudgetProvider),
       ),
 );
 

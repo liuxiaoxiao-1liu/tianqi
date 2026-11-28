@@ -7,6 +7,23 @@
     <!-- P2-2 每日通知：Android 13+ 运行时通知权限；开机后重排本地定时通知 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- C-11：DeviceState.kt 直接读 ConnectivityManager 判断「能否真正上网」
+         （NET_CAPABILITY_VALIDATED），这条权限是它的前提。
+         以前只是靠 work-runtime 的 manifest 合并进来，属于「别人带进来的」——
+         哪天 WorkManager 调整清单，就会变成 SecurityException（被 catch 吞掉、
+         静默退化成「永远在线」，网络恢复重试跟着失效）。普通权限，安装即授予，
+         不弹框、也无隐私面，所以显式声明。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- 1.5.0：直接向系统申请「忽略电池优化」。
+         有了它，ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 才会弹出系统原生
+         授权对话框（用户点一下「允许」即生效），否则系统会降级成列表页让用户
+         自己找——实测 ColorOS 就是这样。
+         ⚠️ 商店合规：Google Play 要求为这条权限申报用途；国内商店一般无额外要求。
+         本项目用途明确：天气突变提醒依赖系统闹钟与 WorkManager，被电池优化
+         压住就会「开关亮着却收不到通知」。代码里对「被拒/不支持」均有回落，
+         不会因为拿不到而无法使用。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:label="晴岚天气"

@@ -23,6 +23,12 @@ Future<String> buildDiagnostics(WidgetRef ref) async {
   final weather = ref.read(weatherStateProvider);
   final consent = ref.read(consentProvider);
 
+  // 1.5.0：把错误记录与后台权限状态一并带上——这两项是排查「杀后台后收不到
+  // 提醒」时唯一能说明问题的证据，而它们都不含坐标/城市名。
+  final errorLog = ref.read(errorLogProvider);
+  await errorLog.load();
+  final background = await ref.read(backgroundLimitSourceProvider).status();
+
   return buildDiagnosticReport(
     appVersion: UiStrings.appVersion,
     // 发版日期：取应用内更新日志首条（最新版本）的日期，避免手写日期变旧。
@@ -43,6 +49,9 @@ Future<String> buildDiagnostics(WidgetRef ref) async {
     lastErrorKind: weather.error?.kind.name,
     lastErrorMessage: weather.error?.message,
     degradedNotes: weather.view?.degradedNotes ?? const <String>[],
+    errorLogLines: errorLog.records.map((r) => r.formatLine()).toList(),
+    backgroundHealthy: background.isHealthy,
+    backgroundManufacturer: background.manufacturer,
   );
 }
 

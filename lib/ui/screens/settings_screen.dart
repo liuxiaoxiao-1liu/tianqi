@@ -1,10 +1,13 @@
 // 设置页（§4.4）：单位、刷新间隔、减少动效与写实背景、每日通知、桌面小组件、逐源署名与隐私。
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../core/units.dart';
+import '../../data/background/background_limit.dart';
 import '../../domain/policy/s02_weather_change.dart';
 import '../../state/change_alert_notifier.dart';
 import '../../state/notification_notifier.dart';
@@ -93,6 +96,155 @@ Future<void> _setChangeKindGroup(
   bool enabled,
 ) => notifier.setChangeKinds(group.kinds, enabled: enabled);
 
+/// 后台可靠性提示（1.5.0）。
+///
+/// 只在「开了天气提醒 + 系统确实在限制后台」时出现。
+/// 目的是把用户视角的「开关亮着却收不到通知」翻译成一句能动手的话：
+/// 去关电池优化 / 去允许自启动。
+///
+/// 为什么不是「自动修复」：能做的只有「跳到正确的系统页面」——电池优化可以弹
+/// 系统原生授权框（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，用途说明见 `docs/10`），
+/// 但厂商自启动页没有公开 API（实测 ColorOS 直接 `SecurityException`）。
+/// 所以只能「如实告知 + 一键跳转」，这也是社区通行做法。
+class _BackgroundLimitCard extends ConsumerStatefulWidget {
+  const _BackgroundLimitCard();
+
+  @override
+  ConsumerState<_BackgroundLimitCard> createState() =>
+      _BackgroundLimitCardState();
+}
+
+class _BackgroundLimitCardState extends ConsumerState<_BackgroundLimitCard>
+    with WidgetsBindingObserver {
+  BackgroundLimitStatus _status = const BackgroundLimitStatus.unknown();
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 用户可能刚从系统设置页返回：回前台时重读一次，提示能自己消失。
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final status = await ref.read(backgroundLimitSourceProvider).status();
+    if (!mounted) return;
+    setState(() {
+      _status = status;
+      _loaded = true;
+    });
+  }
+
+  Future<void> _open(Future<OpenResult> Function() action) async {
+    final OpenResult result = await action();
+    if (!mounted) return;
+    if (result.opened) {
+      // 系统原生授权框已弹出：用户点「允许」后回到本页，
+      // didChangeAppLifecycleState 会重读状态，卡片自动消失。
+      if (!result.fallback) return;
+      // 只退到列表页（不是原生授权框）：给一句指引，否则用户不知道要挑自己。
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(UiStrings.backgroundLimitBatteryList),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+      return;
+    }
+    // 目标页打不开但回落到应用详情页：告诉用户「到这里了，接下来自己找」，
+    // 而不是假装成功（用户会困惑「为什么点了自启动却看到应用信息」）。
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.fallback
+              ? UiStrings.backgroundLimitFallback
+              : UiStrings.backgroundLimitOpenFailed,
+        ),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 未读完 / 状态正常 → 不占位（大多数用户不需要看到这一块）。
+    if (!_loaded || !_status.needsAttention) return const SizedBox.shrink();
+    // 提醒全关时这块只是噪音（它的用途就是解释「开关亮着却收不到通知」）。
+    final bool notifyOn =
+        ref.watch(settingsProvider).changeAlertsEnabled ||
+        ref.watch(notificationProvider.select((s) => s.enabled));
+    if (!notifyOn) return const SizedBox.shrink();
+
+    return Semantics(
+      container: true,
+      label:
+          '${UiStrings.backgroundLimitTitle}。${UiStrings.backgroundLimitBody}',
+      child: _SettingsSection(
+        title: UiStrings.backgroundLimitTitle,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Text(
+              UiStrings.backgroundLimitBody,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          if (_status.isChineseOem) ...<Widget>[
+            const SizedBox(height: UiSpacing.xs),
+            Text(
+              UiStrings.backgroundLimitOemNote,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: UiSpacing.sm),
+          Wrap(
+            spacing: UiSpacing.sm,
+            runSpacing: UiSpacing.xs,
+            children: <Widget>[
+              if (!_status.ignoringBatteryOptimizations)
+                OutlinedButton(
+                  onPressed: () => _open(
+                    ref
+                        .read(backgroundLimitSourceProvider)
+                        .openBatteryOptimization,
+                  ),
+                  child: const Text(UiStrings.backgroundLimitBattery),
+                ),
+              if (_status.isChineseOem)
+                OutlinedButton(
+                  onPressed: () => _open(
+                    ref.read(backgroundLimitSourceProvider).openAutoStart,
+                  ),
+                  child: const Text(UiStrings.backgroundLimitAutoStart),
+                ),
+              OutlinedButton(
+                onPressed: () => _open(
+                  ref.read(backgroundLimitSourceProvider).openAppDetails,
+                ),
+                child: const Text(UiStrings.backgroundLimitAppDetails),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 设置页。
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -159,6 +311,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const _BackgroundLimitCard(),
           _SettingsSection(
             title: UiStrings.motionSection,
             children: <Widget>[
@@ -247,9 +400,7 @@ class SettingsScreen extends ConsumerWidget {
                     notifier.setChangeAlertsEnabled(true);
                   } else if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(UiStrings.changePermissionDenied),
-                      ),
+                      SnackBar(content: Text(UiStrings.changePermissionDenied)),
                     );
                   }
                 },
@@ -579,14 +730,13 @@ class _ChangeAlertStatusRow extends StatelessWidget {
 
   /// 突变类型的中文名（与设置页分组标签保持一致）。
   String _kindLabelOf(WeatherChangeKind kind) => switch (kind) {
-    WeatherChangeKind.rainStarting || WeatherChangeKind.rainEnding =>
-      UiStrings.changeKindRain,
-    WeatherChangeKind.temperatureDrop || WeatherChangeKind.temperatureRise =>
-      UiStrings.changeKindTemperature,
+    WeatherChangeKind.rainStarting ||
+    WeatherChangeKind.rainEnding => UiStrings.changeKindRain,
+    WeatherChangeKind.temperatureDrop ||
+    WeatherChangeKind.temperatureRise => UiStrings.changeKindTemperature,
     WeatherChangeKind.strongWind => UiStrings.changeKindWind,
     WeatherChangeKind.lowVisibility => UiStrings.changeKindVisibility,
-    WeatherChangeKind.airQualityWorse =>
-      UiStrings.changeKindAqi,
+    WeatherChangeKind.airQualityWorse => UiStrings.changeKindAqi,
     WeatherChangeKind.officialAlert => UiStrings.changeKindAlert,
   };
 }
