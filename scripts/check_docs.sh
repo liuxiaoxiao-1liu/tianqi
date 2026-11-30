@@ -386,6 +386,40 @@ for f in docs/03-算法手册-数据与天气.md docs/05-数据源选型与替�
 done
 ok "README 点名的 3 份无止言文档确实未被门禁引用"
 
+echo "== 10. 覆盖率报告（不产生断言，只印出绿勾的边界） =="
+# 2026-11-30：门禁只覆盖一部分文档，但末行永远只印「失败 0 项」，
+# 没人知道这个绿勾到底查了多少。实测：把 docs/03 的 W-01 区间表
+# `[95, 99]` 改成 `[95, 96]`，门禁全绿。
+# ADDA 的原则：**一个结构上失明的绿勾，比不上没有检查。**
+# 本节不调用 ok/bad，只把「哪些行从没被查过」印出来，让人自己判断信多少。
+# ⚠️ 截断点必须是 §9 而不是 §10：§9 正文里为了「点名的文档必须真的没断言」
+# 这条断言，自己写了 03/05/07 的文件名。若截到 §10，它们会被误判成「已检查」。
+cover_body=$(sed '/^echo "== 9\./,$d' scripts/check_docs.sh)
+all_lines=0; checked_lines=0
+unchecked_groups=""
+while IFS= read -r f; do
+  n=$(wc -l < "$f" | tr -d ' ')
+  all_lines=$((all_lines + n))
+  if echo "$cover_body" | grep -qF "$f"; then
+    checked_lines=$((checked_lines + n))
+  else
+    d=$(dirname "$f")
+    if [[ "$d" == "docs" ]]; then
+      unchecked_groups="$unchecked_groups $(basename "$f" | sed 's/-.*//')"
+    else
+      unchecked_groups="$unchecked_groups ${d#docs/}/"
+    fi
+  fi
+done < <(find docs -name '*.md' | sort)
+unchecked_lines=$((all_lines - checked_lines))
+pct=$((checked_lines * 100 / all_lines))
+echo "  门禁引用到的文档合计 ${checked_lines} 行 / 全部 ${all_lines} 行（${pct}%）"
+if ((unchecked_lines > 0)); then
+  groups=$(echo $unchecked_groups | tr ' ' '\n' | sort -u | tr '\n' ' ')
+  echo "  ⚠️  ${unchecked_lines} 行没有任何机械校验：${groups}"
+  echo "      这些文档只靠人读。门禁绿不代表它们对。"
+fi
+
 echo
 echo "通过 $pass 项，失败 $fail 项。"
 if ((fail > 0)); then
