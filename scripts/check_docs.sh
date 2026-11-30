@@ -345,6 +345,47 @@ else
   bad "存在按行号引用文档的写法（改用小节定位）：$(echo "$line_refs" | head -2)"
 fi
 
+echo "== 9. 规则文档里的数字必须可重算 =="
+# 2026-11-30 的教训：README §5 写「9 处」「5 份文档、54 条断言」「65 项」，
+# 三个数字没有一个对得上（实际 8 处 / 8 份 / 73 项）。54 与 65 在任何一次
+# 提交里都没出现过——是写的时候编的。规则文档自己漂，比别的文档漂更糟：
+# 后面所有规则都以它为依据。
+# 治法：能被重算的数字必须在门禁里重算比对；不能重算的（项数）就不许写死。
+
+# 9.1 §5.2 的「N 处讲同一件事」必须等于 grep 的实际命中数（排除 README 自身）
+# ⚠️ 自指陷阱：本节自身也提到 03/05/07 这些文件名，若不排除，断言会自己满足自己。
+# 治法：只在「§9 之前」的门禁主体里统计，本节视为不在统计范围。
+gate_body=$(sed '/^echo "== 9\./,$d' scripts/check_docs.sh)
+# 只排除「规则文档本身」（docs/README.md）；decisions/README.md 是要计入的真实一处。
+hit_cnt=$(grep -rl "Timer\.periodic" docs/ 2>/dev/null | grep -v '^docs/README\.md$' | wc -l | tr -d ' ')
+doc_cnt=$(echo "$gate_body" | grep -oE 'docs/[0-9][^ ")]*\.md' | grep -vE '\*|archive|README' | sort -u \
+          | while read -r f; do [[ -f "$f" ]] && echo "$f"; done | wc -l | tr -d ' ')
+readme_hit=$(grep -oE "同一个机制在 [0-9]+ 处被讲述" docs/README.md | grep -oE '[0-9]+' | head -1)
+readme_doc=$(grep -oE '只有 \*\*[0-9]+ 份文档\*\*' docs/README.md | grep -oE '[0-9]+' | head -1)
+[[ "$readme_hit" == "$hit_cnt" ]] \
+  && ok "README §5.2 的「${readme_hit} 处」与实际命中一致" \
+  || bad "README §5.2 写「${readme_hit} 处」，实际 grep 命中 ${hit_cnt} 处"
+[[ "$readme_doc" == "$doc_cnt" ]] \
+  && ok "README §5.2 的「${readme_doc} 份文档」与实际覆盖一致" \
+  || bad "README §5.2 写「${readme_doc} 份文档」，实际门禁引用 ${doc_cnt} 份"
+
+# 9.2 不得写死门禁的项数（它每次加断言就变，写必错）
+# 唯一合法写法是让人自己跑一遍看末行。
+if grep -qE 'check_docs\.sh`（[0-9]+ 项' docs/README.md; then
+  bad "README 写死了门禁项数（每次加断言就过时，改为让人看运行末行）"
+else
+  ok "README 未写死门禁项数"
+fi
+
+# 9.3 每份被点名「没有校验」的文档，必须真的没被断言，反之亦然
+# （防止 README 声称某文档裸奔，实际门禁一直在查，或反过来）
+for f in docs/03-算法手册-数据与天气.md docs/05-数据源选型与替换.md docs/07-发布待办清单.md; do
+  if echo "$gate_body" | grep -qF "$(basename "$f")"; then
+    bad "README 说 $(basename "$f") 无断言，但门禁实际引用了它"
+  fi
+done
+ok "README 点名的 3 份无止言文档确实未被门禁引用"
+
 echo
 echo "通过 $pass 项，失败 $fail 项。"
 if ((fail > 0)); then

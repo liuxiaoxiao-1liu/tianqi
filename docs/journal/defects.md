@@ -7,8 +7,8 @@
 ## 历史缺陷档案（测试驱动发现）
 
 > **这张表是历史，不是现状。** 两列都要按「当时是什么问题 → 当时怎么修的」读。
-> 其中第 23 条的修法**已被 §16 推翻**（另有标注），照它去实现会退回一个 763% CPU 的版本。
-> 想知道某个机制**现在**是什么样，只看 §1–§3 与 01/04 的规格；本文档 §9 之后的章节同理，都是时间线。
+> 其中第 23 条的修法**已被 [ADR-0007](../decisions/0007-scene-frame-driver-timer.md) 推翻**（表内另有标注），照它去实现会退回一个 763% CPU 的版本。
+> 想知道某个机制**现在**是什么样，只看 [`docs/01`](../01-设计文档.md) 与 [`docs/04`](../04-算法手册-状态与交互.md) 的规格——本文整篇都是时间线。
 
 | # | 位置 | 当时的缺陷 | 当时的影响与修法 |
 |---|---|---|---|
@@ -34,7 +34,7 @@
 | 20 | `ui/screens/home_screen.dart` / `scene_page_scaffold.dart` | 前景色先按渐变估算，等素材解码完再按真实亮度翻转 | **首帧文字颜色跳变**（雾白天最明显：先白字、解码后变深墨，肉眼可见 200–400ms）。配色表改为构建期算好（`scene_palette.g.dart`），前景在解码前就定案，跳变消失 |
 | 21 | `ui/scene/art_book.dart` | 先解整图，再 `rootBundle.load` 同一张图解 24px 缩略图算亮度 | 同一素材被读两次、解两次。亮度改在生成期算进配色表，运行时只解一次整图 |
 | 22 | `ui/scene/art_book.dart` | 解码失败没有记忆 | 素材缺失/损坏时 30fps 画布会**每帧重新 load+decode**（每秒 30 次失败重试）。加 `_failed` 集合：失败一次就退到渐变，不再重试 |
-| 23 | `ui/scene/scene_background.dart` | 30fps 用 `Timer.periodic(33ms)`，只受 reduceMotion 与「被二级页盖住」控制 | 定时器与 vsync 不对齐（120Hz 屏抖动），且**退后台照跑**、晴/多云也一直订阅加速度计。改 `Ticker`（vsync 对齐）+ `TickerMode`（路由盖住自动停）+ 生命周期观察；静态章节帧循环彻底停掉，视差加了静止噪声阈值。<br>⚠️ **本条「改 Ticker」的部分已被 §16 推翻**：Ticker 在每个 vsync 都排帧，节流只挡住时间轴、挡不住排帧，实际一直跑满 60/120fps（真机 CPU 763%）。现在保留的只有生命周期观察与 TickerMode 停帧，驱动本身是 `Timer.periodic` |
+| 23 | `ui/scene/scene_background.dart` | 30fps 用 `Timer.periodic(33ms)`，只受 reduceMotion 与「被二级页盖住」控制 | 定时器与 vsync 不对齐（120Hz 屏抖动），且**退后台照跑**、晴/多云也一直订阅加速度计。改 `Ticker`（vsync 对齐）+ `TickerMode`（路由盖住自动停）+ 生命周期观察；静态章节帧循环彻底停掉，视差加了静止噪声阈值。<br>⚠️ **本条「改 Ticker」的部分已被 [ADR-0007](../decisions/0007-scene-frame-driver-timer.md) 推翻**：Ticker 在每个 vsync 都排帧，节流只挡住时间轴、挡不住排帧，实际一直跑满 60/120fps（真机 CPU 763%）。现在保留的只有生命周期观察与 TickerMode 停帧，驱动本身是 `Timer.periodic` |
 | 24 | `ui/screens/home_screen.dart` | 交叉淡化用 `AnimatedSwitcher` | 过渡期新旧两个子树同时渲染：主页约 7 个 `BackdropFilter(blur 18)` 齐跑，正是最容易掉帧的时刻。淡化移进绘制层（旧图垫底 + 新图按进度叠上），单图层、单 ticker |
 | 25 | `ui/scene/scene_painter.dart` | 没重写 `CustomPainter.hitTest` | 默认返回 true：背景层会吞掉落在照片区域上的命中测试（当前被内容层盖住所以没发作）。改为恒返回 false |
 | 26 | 素材管线 | 只存在于已删除的 `ui_demo/tool/`，主工程无法重建素材 | 管线迁到 `tool/build_assets.py`（`pack` / `palette` / `verify`），母版进 `design/source/`；顺带按屏宽重打包（1440→1280，q85）与叠加层（q88），**包体 24.4MB → 22.3MB**，画面 PSNR 40.6–44.5dB（肉眼无差） |
