@@ -1,8 +1,9 @@
 // 关于页 / 更新日志页（P2-10）——之前 0 覆盖。
 //
 // 除了「能渲染」，这里还钉住一条容易长期漂移的一致性：
-// `pubspec.yaml` 的版本、`UiStrings.appVersion`、`kChangelog` 首条、`CHANGELOG.md` 首个标题
+// `pubspec.yaml` 的版本、`UiStrings.appVersion`、`kChangelog` 首条
 // 必须是同一个版本号。改了发版号忘了同步，测试直接红。
+// （仓库根 CHANGELOG.md 自 2026-11-30 文档重构起已移除，不再参与一致性断言。）
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,7 @@ Future<void> pumpAbout(WidgetTester tester) async {
 
 void main() {
   group('版本号一致性', () {
-    test('pubspec / UiStrings / kChangelog / CHANGELOG.md 四处同版本', () {
+    test('pubspec / UiStrings / kChangelog 三处同版本', () {
       final pubspec = File('pubspec.yaml').readAsLinesSync();
       final versionLine = pubspec.firstWhere(
         (String l) => l.startsWith('version:'),
@@ -60,15 +61,6 @@ void main() {
         pubspecVersion,
         reason: '更新日志首条必须是当前版本',
       );
-
-      final changelogMd = File('CHANGELOG.md').readAsLinesSync();
-      final heading = changelogMd.firstWhere(
-        (String l) => l.startsWith('## '),
-        orElse: () => '',
-      );
-      expect(heading, contains(pubspecVersion), reason: 'CHANGELOG.md 首个版本标题要同步');
-      // 日期也要一致（1.2.0 — 2026-11-20）
-      expect(heading, contains(kChangelog.first.date));
     });
   });
 

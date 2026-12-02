@@ -6,7 +6,7 @@
 #     → 需要 QWEATHER_HOST + QWEATHER_KEY。Key 会被编译进 libapp.so，但和风控制台按
 #       「包名 + 签名证书 SHA-1」做了白名单（请求头 X-Android-Package-Name / X-Android-Cert），
 #       别人提取出 Key 装进自己的 APK 也用不了。
-#   备选（已停用，见 docs/11）：QWEATHER_PROXY=https://... scripts/build_release.sh
+#   备选（可选启用，见 docs/04-后端.md）：QWEATHER_PROXY=https://... scripts/build_release.sh
 #     → APK 里没有 API KEY，但要自己养一台常在线服务器 + 续期证书，个人自用不划算。
 set -euo pipefail
 cd "$(dirname "$0")/.."
