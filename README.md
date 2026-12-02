@@ -138,7 +138,7 @@ lib/
 > **数字只在一处维护**：测试门禁数据在 [`docs/06-测试与质量.md`](docs/06-测试与质量.md)。这里只留结论，避免多处抄写漂移
 
 - `dart analyze` 零告警；`tool/layer_check.dart` 分层检查通过（层数 core→domain→data→state→ui）
-- `scripts/check_docs.sh` 全绿（规则 R1–R14：引用一致性、双向覆盖、规则对账、数字口径）；`--self-test` 验证门禁自身仍有效
+- `scripts/check_docs.sh` 全绿（规则 R1–R15：引用一致性、双向覆盖、规则对账、数字口径）；`--self-test` 验证门禁自身仍有效
 - `flutter test` 全绿；用例数、覆盖率、包体、冷启动与帧时数字见 `docs/06-测试与质量.md`
 - 真机（OnePlus PLR110 / Android 16）已验证：端到端 4/4、分享面板、定位锁定（福建省·湖里）、
   桌面小组件真实数据、深色模式与隐私文案一致

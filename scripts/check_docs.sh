@@ -72,7 +72,7 @@ PERM_LIST=(ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS ACCESS
 PRIVACY_CLAUSES=(我们是谁 我们收集什么 位置信息怎么用 数据存在哪里 保留多久 如何删除 第三方服务 权限说明 未成年人 政策更新与联系我们)
 
 # 已实现的规则集合（必须与 docs/README.md 的机械规则表完全一致）
-IMPLEMENTED_RULES=(R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14)
+IMPLEMENTED_RULES=(R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15)
 
 # ---------------------------------------------------------------- 检测函数
 # 每个函数只往 stdout 打印违规行；无输出 = 通过。
@@ -327,6 +327,18 @@ _r14_numbers() {
   fi
 }
 
+_r15_secrets() {
+  # 保密文件清单：任何一项都必须被 .gitignore 覆盖，且不得被 git 跟踪
+  local p tracked
+  for p in 'tool/qweather.env' 'android/key.properties' 'key.properties' '*.jks' '*.keystore' 'tool/proxy/node_modules/'; do
+    grep -qF -- "$p" .gitignore 2>/dev/null || echo ".gitignore 未覆盖保密路径：$p"
+  done
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    tracked=$(git ls-files 2>/dev/null | grep -E 'qweather\.env$|key\.properties$|(^|/)[^/]+\.(jks|keystore)$' || true)
+    [[ -z $tracked ]] || echo "保密文件被 git 跟踪：$tracked"
+  fi
+}
+
 # ---------------------------------------------------------------- 自测
 self_test() {
   local t failed=0 out
@@ -379,6 +391,14 @@ self_test() {
   mkdir -p "$t/r7ok/lib" "$t/r7ok/docs"
   printf '/// W-01\n' > "$t/r7ok/lib/z.dart"; printf '| W-01 | x |\n' > "$t/r7ok/docs/03-算法.md"
   expect_clean "R7 双向一致" "$t/r7ok" _r7_algo
+  # R15 保密文件未忽略
+  mkdir -p "$t/r15"; : > "$t/r15/.gitignore"
+  expect_hit "R15 保密文件未忽略" "$t/r15" _r15_secrets "qweather.env"
+  # R15 干净
+  mkdir -p "$t/r15ok"
+  printf 'tool/qweather.env\nandroid/key.properties\nkey.properties\n*.jks\n*.keystore\ntool/proxy/node_modules/\n' > "$t/r15ok/.gitignore"
+  expect_clean "R15 保密清单完整" "$t/r15ok" _r15_secrets
+
   # R10 构建号
   mkdir -p "$t/r10/docs"; printf '版本 1.8.0+11\n' > "$t/r10/docs/02-前端.md"
   expect_hit "R10 写死构建号" "$t/r10" _r10_version "1.8.0+11"
@@ -441,6 +461,10 @@ run_rule R13 "tool/privacy_site/index.html 与 App 内正文一致" _r13_privacy
 
 echo "== R14 跨文档数字对账 =="
 run_rule R14 "README 与 docs/03 的算法条数一致" _r14_numbers
+
+echo "== R15 保密文件不入库 =="
+run_rule R15 "保密文件均被 .gitignore 覆盖且未被跟踪" _r15_secrets
+
 
 echo
 echo "通过 $PASSES 项，失败 $FAILS 项。"

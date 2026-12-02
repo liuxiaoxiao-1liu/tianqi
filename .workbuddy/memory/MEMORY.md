@@ -37,7 +37,7 @@
 - 算法/交互编号是**全局唯一**的，不能复用：`U-01…U-10` 已排满
   （U-08 = 列表错峰动画 `lib/ui/motion/u08_stagger.dart`，不是布局；U-10 = 大屏双列），
   `L-01…L-09` 已排满（L-09 = 城市分组）。下一个 UI 号从 U-11 起，搜索类从 L-10 起。
-- 文档门禁的规则编号 `R1–R14` 与 `docs/README.md` 的「机械规则」表**逐条对应**，
+- 文档门禁的规则编号 `R1–R15` 与 `docs/README.md` 的「机械规则」表**逐条对应**，
   门禁结尾做集合对账：写了没实现、实现了没写都红。加规则 = 改 README 表 + 改
   `scripts/check_docs.sh` + 跑 `bash scripts/check_docs.sh --self-test`。
 - **别写行号**：引用文档按小节/规则编号定位，行号一改就失效（这条规则本身也被 R11 机械检查）。
@@ -48,3 +48,18 @@
   `AndroidManifest.xml`（`allowBackup`）三处必须一致，`test/ui/legal_sections_test.dart` 有断言守着。
 - 实现事实：`Snapshot.toCacheJson()` 写入含 lat/lon 的 `location`；`LocationService` 另存
   `location:lastKnown` 48h；加速度计只做视差、不落盘；坐标会发给和风接口（查天气必需，政策页已披露）。
+
+## 保密文件（永不入库，R15 机械检查）
+
+以下文件只存在于本机，`.gitignore` 已覆盖，门禁 R15 会同时检查「已忽略」和「未被跟踪」：
+
+| 文件 | 内容 |
+|---|---|
+| `tool/qweather.env` | 和风 API Host / KEY（真实凭据） |
+| `android/key.properties` | release 签名口令 |
+| `*.jks` / `*.keystore` | 签名证书 |
+| `tool/proxy/node_modules/` | 转发层依赖目录（体积大、非源码） |
+
+- 公开仓库：`https://github.com/liuxiaoxiao-1liu/tianqi`（public，master）。
+- 提交前自检：`bash scripts/check_docs.sh`（含 R15）；推送前再看一遍 `git status` 里不该出现上述文件。
+- 若曾误提交：不能只删文件，必须重写历史（`git filter-repo`）并立即轮换凭据。

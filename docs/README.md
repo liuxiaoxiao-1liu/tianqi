@@ -27,7 +27,7 @@
 - **文档统一表述应用版本为 v1.0**，指当前工程形态（上架就绪：正式签名、桌面小组件、通知、快捷方式、场景动画、首启权限引导、诊断包）。
 - **构建号唯一真相是 `pubspec.yaml` 的 `version:` 字段**。改版本只改 pubspec，文档不复制该数字（会漂），由 `scripts/check_docs.sh` 断言文档里不出现写死的构建号。
 
-## 机械规则（R1–R14，由 `scripts/check_docs.sh` 逐条实现并自测）
+## 机械规则（R1–R15，由 `scripts/check_docs.sh` 逐条实现并自测）
 
 **规则漂移的治法**：规则在这里声明一个编号，门禁里实现同一编号；门禁结尾做集合对账——
 声明了没实现、实现了没声明，都直接红。改规则 = 改本表 + 改门禁 + 跑 `--self-test`。
@@ -48,6 +48,7 @@
 | R12 | 已废弃机制不得写成现状（Ticker → `Timer.periodic`） | 违反即失败 |
 | R13 | `tool/privacy_site/index.html` 必须与 App 内隐私正文生成结果一致 | 过期即失败 |
 | R14 | README 与 `03-算法` 的算法条数一致 | 不一致即失败 |
+| R15 | 保密文件不入库：`tool/qweather.env`、`android/key.properties`、`*.jks`、`*.keystore`、`tool/proxy/node_modules/` | 未忽略或被跟踪即失败 |
 
 ## 人读约定（门禁兜底之上，仍需自觉）
 
