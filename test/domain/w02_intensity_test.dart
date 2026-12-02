@@ -1,4 +1,4 @@
-// W-02 强度派生（03 §W-02）。
+// W-02 强度派生。
 //
 // 断言：51/53/55、61/63/65、71/73/75、80、95/96/99；code % 10 == 0 → moderate。
 import 'package:flutter_test/flutter_test.dart';

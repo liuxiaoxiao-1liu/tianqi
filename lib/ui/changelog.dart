@@ -1,4 +1,4 @@
-// 应用内更新日志（P2-10）：与仓库根 CHANGELOG.md 同步，给用户看的简短版本。
+// 应用内更新日志（P2-10）：给用户看的简短版本，版本号与 pubspec 一致。
 class ChangelogEntry {
   const ChangelogEntry({
     required this.version,
@@ -12,6 +12,19 @@ class ChangelogEntry {
 }
 
 const List<ChangelogEntry> kChangelog = <ChangelogEntry>[
+  ChangelogEntry(
+    version: '1.8.0',
+    date: '2026-11-30',
+    items: <String>[
+      '桌面小组件会自己更新了：App 不在前台也会跟着后台任务刷新',
+      '天气提醒终于会弹出来了，展开后能一屏读完，不会只显示一行省略号',
+      '通知图标改成了单色小图标，不再是糊成一团的白块',
+      '通知被系统关掉时，设置页会提示你，并给一个直接去系统设置的入口',
+      '长按桌面图标可以直接选「今日天气」或「切换城市」',
+      '图标换新了：晴空、暖阳与三层山脊，配色跟 App 里更统一',
+      '诊断包里多了通知与小组件的状态，出问题时能少猜几轮',
+    ],
+  ),
   ChangelogEntry(
     version: '1.7.0',
     date: '2026-11-28',

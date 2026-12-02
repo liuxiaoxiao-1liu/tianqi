@@ -1,7 +1,7 @@
 // 隐私政策正文（P0-3）：设置页摘要、首启同意页、独立隐私政策页共用同一份内容。
 //
 // 逐条对应实现，改动任一实现（缓存字段、保留时长、权限、第三方请求）必须同步改这里，
-// 并跑 `scripts/check_docs.sh`（断言关键声明与 docs/09-隐私政策.md 一致）。
+// 并跑 `scripts/check_docs.sh`（断言关键声明与 docs/07-发布与合规.md 一致）。
 /// 隐私政策的一节。
 class PrivacyClause {
   const PrivacyClause(this.title, this.body);

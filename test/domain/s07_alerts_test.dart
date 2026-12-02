@@ -1,4 +1,4 @@
-// S-07 预警合并与排序（05 §S-07）。
+// S-07 预警合并与排序。
 //
 // 断言：三级同存排序；重复预警去重；过期过滤；overflow 计数。
 import 'package:flutter_test/flutter_test.dart';

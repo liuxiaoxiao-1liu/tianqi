@@ -1,4 +1,4 @@
-// 降级角标（C-08 / §5.2）：可见但克制，不弹窗。
+// 降级角标（C-08）：可见但克制，不弹窗。
 import '../material.dart';
 import '../strings.dart';
 import '../theme/tokens.dart';

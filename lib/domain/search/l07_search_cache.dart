@@ -6,7 +6,7 @@ import 'l06_normalize.dart';
 /// 正缓存：key = normalize(query)，TTL 24h，LRU 50 条，**只缓存非空结果**；
 /// 负缓存：key 同上，TTL 10min，只缓存「两次尝试都空」的结论。
 ///
-/// 合规约束（05 §9）：只能缓存用户实际搜过的少量查询（≤50 条，本地设备内），
+/// 合规约束（docs/05-接口与数据契约.md）：只能缓存用户实际搜过的少量查询（≤50 条，本地设备内），
 /// 禁止做「全国城市库预下载」或建立本地地名索引。
 const int kSearchCacheCapacity = 50;
 const int kSearchPositiveTtlSeconds = 24 * 60 * 60;

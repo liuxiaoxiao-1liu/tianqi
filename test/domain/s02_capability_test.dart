@@ -1,4 +1,4 @@
-// S-02 能力协商（05 §S-02）。
+// S-02 能力协商。
 //
 // 断言：declared & verified；能力缺失时对应区块不渲染（UiCapabilities）；实测降级把 declared 打回。
 import 'package:flutter_test/flutter_test.dart';

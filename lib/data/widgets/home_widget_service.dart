@@ -22,6 +22,13 @@ abstract class HomeWidgetService {
 
   /// 当前桌面是否支持一键添加小组件（Android 8.0+ 且启动器实现）。
   Future<bool> isPinSupported();
+
+  /// 桌面上是否至少有一个我们的小组件实例（1.8.0）。
+  ///
+  /// 与 [isPinSupported] 的区别：那个问「能不能加」，这个问「已经加了没有」。
+  /// 用途是决定后台周期任务要不要留着继续给小组件取数——平台查不到时
+  /// 返回 false（最坏退回「只在前台更新」的 1.7.0 行为）。
+  Future<bool> hasWidgets();
 }
 
 /// MethodChannel 实现。通道名与 `MainActivity.kt` 保持一致。
@@ -65,6 +72,18 @@ class PlatformHomeWidgetService implements HomeWidgetService {
   Future<bool> isPinSupported() async {
     try {
       final bool? ok = await _channel.invokeMethod<bool>('isPinSupported');
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> hasWidgets() async {
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('hasWidgets');
       return ok ?? false;
     } on PlatformException {
       return false;

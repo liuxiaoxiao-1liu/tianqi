@@ -1,4 +1,4 @@
-/// 空气质量（02 §4.5）：浓度恒为 μg/m³（CO 也是），Q-02 内显式 ÷1000 转 mg/m³。
+/// 空气质量（docs/05-接口与数据契约.md）：浓度恒为 μg/m³（CO 也是），Q-02 内显式 ÷1000 转 mg/m³。
 class AirQuality {
   const AirQuality({
     required this.time,

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    快捷方式图标：今日天气（1.8.0）。
+
+    造型来自即梦生成图（画布「天气」→ 快捷方式-今日天气v1）：
+    暖阳在左上、白色积云压在右下。**重绘成矢量而不是用位图**，
+    因为启动器会把图标裁成圆形/圆角方形，位图的圆外纸白会漏出来，
+    而且 48dp 下位图边缘会糊。
+
+    色值按生成图实测：#F2B644 太阳、#C6E6E5 底、#FFFFFF/#D4E7EE 两级云。
+    viewport 48：与 Android 快捷方式图标的推荐尺寸一致。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- 浅青底：填满画布，让启动器裁圆形时不露白 -->
+    <path
+        android:fillColor="#FFC6E6E5"
+        android:pathData="M0,0h48v48h-48z" />
+
+    <!-- 暖阳：中心 (17.6, 17.6)，半径 11.5（对应参考图占比约 30%） -->
+    <path
+        android:fillColor="#FFF2B644"
+        android:pathData="M6.1,17.6a11.5,11.5 0 1,1 23,0a11.5,11.5 0 1,1 -23,0z" />
+
+    <!-- 云的暗部：先画在下方，形成两级层次（参考图里云是两层） -->
+    <path
+        android:fillColor="#FFD4E7EE"
+        android:pathData="M14,39h22a6,6 0 0,0 0.6,-12a9,9 0 0,0 -17.2,1.6A5.8,5.8 0 0,0 14,39z" />
+
+    <!-- 云的亮部：略上移右移，与暗部错开 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18,36h21a5.6,5.6 0 0,0 0.5,-11.2a8.4,8.4 0 0,0 -16,1.5A5.4,5.4 0 0,0 18,36z" />
+</vector>

@@ -1,6 +1,6 @@
 // 写实场景索引：章节由天气枚举决定，昼夜由实况 is_day 决定。
 //
-// 素材契约（改动请同步 tool/build_assets.py 与 docs/06 §4.5）：
+// 素材契约（改动请同步 tool/build_assets.py 与 docs/02-前端.md）：
 //   assets/scenes/<NN>_<chapter>[_night].webp   1280×2773，整图背景
 //   assets/overlays/<NN>_<kind>.webp            1080×2340，screen 混合的叠加层
 // 配色（顶部文字区平均色）由 tool/build_assets.py palette 采样进 scene_palette.g.dart，

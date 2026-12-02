@@ -1,4 +1,4 @@
-// W-13 太阳进度（03 §W-13）。
+// W-13 太阳进度。
 //
 // 断言：正午 ≈ 0.5；日出瞬间 0；日落后 1；sunset == sunrise 不除零。
 import 'package:flutter_test/flutter_test.dart';

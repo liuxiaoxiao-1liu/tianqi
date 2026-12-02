@@ -31,7 +31,7 @@ import 'swr.dart';
 
 /// 仓库层：编排缓存（C-03）、去重（C-04）、重试（C-05）、健康度（E-07）。
 ///
-/// 契约（设计文档 §2.3）：失败进 Result/流，**不抛异常**。
+/// 契约（docs/05-接口与数据契约.md）：失败进 Result/流，**不抛异常**。
 class WeatherRepository {
   WeatherRepository({
     required this.provider,
@@ -245,7 +245,7 @@ class WeatherRepository {
     );
   }
 
-  /// 请求 B 的触发条件（02 §3.2）。
+  /// 请求 B 的触发条件（docs/05-接口与数据契约.md）。
   bool shouldRequestMinutely({
     required Section<ForecastData>? forecast,
     required Section<List<MinutelyPoint>>? cachedMinutely,
@@ -342,7 +342,7 @@ class WeatherRepository {
 
   /// 预警（和风 weatheralert v1）：失败不致命，T-04 记 `DegradedFlag.alerts`。
   ///
-  /// 预警是「官方信息的转发」，必须原样保留发布机构与发布时间（05 §9）。
+  /// 预警是「官方信息的转发」，必须原样保留发布机构与发布时间（docs/05-接口与数据契约.md）。
   Stream<SwrEvent<List<WeatherAlert>>> watchAlerts(
     Location loc, {
     bool force = false,
@@ -391,7 +391,7 @@ class WeatherRepository {
 
   // ---------------- 地理编码（L-03/L-04/L-06/L-07）----------------
 
-  /// `Future<List<GeoCandidate>>`：空列表而不是异常（§2.3 契约）。
+  /// `Future<List<GeoCandidate>>`：空列表而不是异常（ 契约）。
   Future<List<GeoCandidate>> search(
     String query, {
     String? currentCountry,

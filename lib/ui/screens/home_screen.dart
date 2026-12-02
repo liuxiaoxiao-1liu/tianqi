@@ -1,4 +1,4 @@
-// 主屏（§4.1）：预警条 → 顶部城市名/更新时间/降级角标 → 当前天气 → 1 小时降水 →
+// 主屏：预警条 → 顶部城市名/更新时间/降级角标 → 当前天气 → 1 小时降水 →
 // 逐小时（U-01 曲线）→ 7 天（U-08）→ AQI → 指标网格（U-06）→ 建议 → 背景（U-02/U-03）。
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -323,7 +323,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     // U-10：超宽屏把多余宽度平分到两侧，页头与卡片用同一个留白，避免只有一处居中。
     final pad = responsive.sidePadding(UiSpacing.lg);
 
-    // 预警条：有预警才渲染，无预警不占位（§4.1）。
+    // 预警条：有预警才渲染，无预警不占位。
     if (view != null && view.alerts.isNotEmpty) {
       slivers.add(
         SliverPadding(

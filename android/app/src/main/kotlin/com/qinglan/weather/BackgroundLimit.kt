@@ -29,7 +29,7 @@ import io.flutter.plugin.common.MethodChannel
  * 不声明它的话，`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 会被系统静默降级成
  * 「电池优化列表页」——用户面对一屏应用列表不知道点哪个，实测几乎不会成功；
  * 声明后弹出的是**系统原生授权框**（只问本应用），点一下就好。
- * 代价是商店要解释用途；本应用的说法见 docs/10「后台唤醒权限」一节。
+ * 代价是商店要解释用途；本应用的说法见 docs/07-发布与合规.md 的权限一节。
  * 自启动页依旧没有公开 API，只能 best-effort 试组件名，失败回落应用详情页。
  *
  * 通道名必须与 Dart 侧 `kBackgroundLimitChannel` 一致：

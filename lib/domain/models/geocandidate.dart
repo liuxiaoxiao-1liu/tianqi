@@ -1,4 +1,4 @@
-/// 地理编码候选（02 §4.6）。
+/// 地理编码候选（docs/05-接口与数据契约.md）。
 class GeoCandidate {
   const GeoCandidate({
     required this.id,

@@ -1,12 +1,12 @@
-// T-03 响应校验：四道闸门（03 §T-03 / 02 §5 真实响应结构）。
+// T-03 响应校验：四道闸门（T-03 校验链 / 和风真实响应结构）。
 //
-// 每道闸门各一个反例夹具 + 一个边界夹具；正常夹具按 docs/02 §5.1 的 240 点结构构造。
+// 每道闸门各一个反例夹具 + 一个边界夹具；正常夹具按 docs/05-接口与数据契约.md 的 240 点结构构造。
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tianqi/data/validate/t03_validator.dart';
 
 import '../fixtures/forecast_fixture.dart';
 
-// 2026-11-15 09:05 +08（02 §5.1 实测 current.time 附近）
+// 2026-11-15 09:05 +08（docs/05-接口与数据契约.md 实测 current.time 附近）
 const int kNow = 1794671100;
 
 Map<String, dynamic> freshJson() => validForecastJson(startTime: kNow - 2 * 3600);

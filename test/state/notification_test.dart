@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:tianqi/data/cache/key_value_store.dart';
+import 'package:tianqi/data/notifications/notification_service.dart';
 import 'package:tianqi/data/settings/settings_store.dart';
 import 'package:tianqi/domain/models/forecast_data.dart';
 import 'package:tianqi/domain/models/location.dart';
@@ -247,5 +248,105 @@ void main() {
     final int before = env.notifier.scheduled.length;
     await env.subject.onWeatherUpdated(view);
     expect(env.notifier.scheduled.length, before, reason: '开关关闭时不再排程');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 1.8.0：系统侧状态与旧渠道迁移
+  // ---------------------------------------------------------------------------
+  group('1.8.0 系统状态自检', () {
+    test('启动读完设置后会自动查一次系统状态', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+
+      env.notifier.systemStatusValue = const NotificationSystemStatus(
+        enabled: false,
+      );
+      await env.waitLoaded();
+      // 查询是在 _restore 里 await 的，等它落进 state。
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(env.notifier.systemStatusCalls, greaterThan(0));
+      expect(env.state.system.enabled, isFalse);
+      expect(env.state.needsSystemAttention, isTrue);
+    });
+
+    test('渠道被降级时报出来（权限还在，但收不到）', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+
+      env.notifier.systemStatusValue = const NotificationSystemStatus(
+        enabled: true,
+        mutedChannelIds: <String>[NotificationIds.changeAlertChannelId],
+      );
+      await env.waitLoaded();
+      await env.subject.refreshSystemStatus();
+
+      expect(env.state.needsSystemAttention, isTrue);
+      expect(env.state.lastError, isNull, reason: '这不是本次动作失败');
+    });
+
+    test('一切正常时不打扰用户', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+
+      env.notifier.systemStatusValue = NotificationSystemStatus.unknown;
+      await env.waitLoaded();
+      await env.subject.refreshSystemStatus();
+
+      expect(env.state.needsSystemAttention, isFalse);
+    });
+
+    test('查询抛异常时不改变现状（不能因为「查不到」就报警）', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+      await env.waitLoaded();
+
+      final NotificationSystemStatus before = env.state.system;
+      env.notifier.throwOnSystemStatus = true;
+      await env.subject.refreshSystemStatus();
+
+      expect(env.state.system, before);
+    });
+  });
+
+  group('1.8.0 旧渠道迁移', () {
+    test('migrateLegacyChannels 会初始化并删旧渠道', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+      await env.waitLoaded();
+
+      await env.subject.migrateLegacyChannels();
+      expect(env.notifier.deletedLegacyCalls, greaterThan(0));
+    });
+
+    test('删渠道失败不抛给调用方', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+      await env.waitLoaded();
+
+      env.notifier.throwOnDeleteLegacy = true;
+      // 不应该抛。
+      await env.subject.migrateLegacyChannels();
+    });
+  });
+
+  group('1.8.0 打开系统通知设置', () {
+    test('成功 → true', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+      await env.waitLoaded();
+
+      expect(await env.subject.openSystemNotificationSettings(), isTrue);
+      expect(env.notifier.openSettingsCalls, 1);
+    });
+
+    test('系统没有这个入口 → false（UI 据此改提示）', () async {
+      final _Env env = _Env();
+      addTearDown(env.container.dispose);
+      await env.waitLoaded();
+
+      env.notifier.openSettingsResult = false;
+      expect(await env.subject.openSystemNotificationSettings(), isFalse);
+    });
   });
 }

@@ -1,4 +1,4 @@
-// W-10 体感温度兜底（Steadman，03 §W-10）。
+// W-10 体感温度兜底（Steadman）。
 //
 // 断言：T=20/RH=50/v=2m/s 的手算值；v=0 时 AT > T（湿度主导）；接口值优先。
 import 'package:flutter_test/flutter_test.dart';

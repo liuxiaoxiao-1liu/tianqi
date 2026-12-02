@@ -155,6 +155,47 @@ class FakeNotifier implements NotificationService {
   @override
   Future<bool> hasPermission() async => hasPermissionValue;
 
+  /// 1.8.0：系统侧状态（默认健康，测试里按需改）。
+  NotificationSystemStatus systemStatusValue =
+      NotificationSystemStatus.unknown;
+
+  /// `deleteLegacyChannels()` 的返回值（1.8.0 渠道迁移）。
+  List<String> deletedLegacyChannels = const <String>[];
+
+  int systemStatusCalls = 0;
+
+  /// true 时 `systemStatus()` 抛错（模拟平台通道不可用）。
+  bool throwOnSystemStatus = false;
+
+  /// true 时 `deleteLegacyChannels()` 抛错。
+  bool throwOnDeleteLegacy = false;
+
+  @override
+  Future<NotificationSystemStatus> systemStatus() async {
+    systemStatusCalls++;
+    if (throwOnSystemStatus) throw StateError('no channel query');
+    return systemStatusValue;
+  }
+
+  @override
+  Future<List<String>> deleteLegacyChannels() async {
+    deletedLegacyCalls++;
+    if (throwOnDeleteLegacy) throw StateError('cannot delete channel');
+    return deletedLegacyChannels;
+  }
+
+  int deletedLegacyCalls = 0;
+
+  /// `openSystemNotificationSettings()` 的结果（1.8.0）。
+  bool openSettingsResult = true;
+  int openSettingsCalls = 0;
+
+  @override
+  Future<bool> openSystemNotificationSettings() async {
+    openSettingsCalls++;
+    return openSettingsResult;
+  }
+
   @override
   Future<void> scheduleDaily({
     required int hour,

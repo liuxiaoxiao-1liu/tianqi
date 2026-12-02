@@ -1,4 +1,4 @@
-/// 逐日点（02 §4.3）。`sunrise`/`sunset` 在极昼极夜可为 null（W-12）。
+/// 逐日点（docs/05-接口与数据契约.md）。`sunrise`/`sunset` 在极昼极夜可为 null（W-12）。
 class DayPoint {
   const DayPoint({
     required this.time,

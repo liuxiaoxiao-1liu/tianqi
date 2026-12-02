@@ -1,6 +1,6 @@
-/// 实况（对应接口 `current`，02 §4.1）。
+/// 实况（对应接口 `current`，docs/05-接口与数据契约.md）。
 ///
-/// 字段名带单位后缀防止误用（契约 §7）。
+/// 字段名带单位后缀防止误用（docs/05-接口与数据契约.md）。
 class CurrentWeather {
   const CurrentWeather({
     required this.time,

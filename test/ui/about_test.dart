@@ -3,7 +3,7 @@
 // 除了「能渲染」，这里还钉住一条容易长期漂移的一致性：
 // `pubspec.yaml` 的版本、`UiStrings.appVersion`、`kChangelog` 首条
 // 必须是同一个版本号。改了发版号忘了同步，测试直接红。
-// （仓库根 CHANGELOG.md 自 2026-11-30 文档重构起已移除，不再参与一致性断言。）
+// （仓库根更新日志文件已随 2026-11-30 文档重构移除，不再参与一致性断言。）
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

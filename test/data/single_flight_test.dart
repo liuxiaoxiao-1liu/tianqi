@@ -1,4 +1,4 @@
-// C-04 请求去重（single-flight，04 §C-04）。
+// C-04 请求去重（single-flight）。
 //
 // 断言：并发 3 次 → 底层 1 次；失败后 map 空；成功后 map 空；同步抛异常也清理。
 import 'dart:async';

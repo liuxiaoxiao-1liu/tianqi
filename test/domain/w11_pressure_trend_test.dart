@@ -1,4 +1,4 @@
-// W-11 气压 3 小时变压趋势（03 §W-11）。
+// W-11 气压 3 小时变压趋势。
 //
 // 断言：delta ±1.49 / ±1.5 的边界；缺值 → unknown；数据不足 3 小时 → unknown。
 import 'package:flutter_test/flutter_test.dart';

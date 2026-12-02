@@ -116,10 +116,21 @@ enum AlertPollRegistration {
 }
 
 /// 按当前设置决定注册还是取消（纯函数，供 state 层与测试共用）。
-AlertPollRegistration alertPollRegistrationFor(AppSettings settings) =>
-    shouldPollOfficialAlerts(settings)
-    ? AlertPollRegistration.register
-    : AlertPollRegistration.cancel;
+///
+/// **1.8.0 起不再是「关提醒就取消任务」**：同一个周期任务现在还要刷新桌面
+/// 小组件，而小组件是用户主动钉在桌面上的东西——他关掉「天气提醒」的意思是
+/// 「别弹通知」，不是「桌面上的卡片可以停更」。任务内部各自查各自的开关
+/// （见 `WidgetRefreshRunner.run` 与 `AlertPollRunner.run`），所以任务常驻
+/// 并不会导致「关了提醒还收到通知」。
+AlertPollRegistration alertPollRegistrationFor(
+  AppSettings settings, {
+  bool hasWidget = false,
+}) {
+  if (shouldPollOfficialAlerts(settings)) return AlertPollRegistration.register;
+  // 提醒关了，但桌面上还有小组件 → 任务必须留着给小组件用。
+  if (hasWidget) return AlertPollRegistration.register;
+  return AlertPollRegistration.cancel;
+}
 
 /// 清理过期的 seenIds（纯函数）。
 ///

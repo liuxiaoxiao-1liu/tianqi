@@ -1,6 +1,6 @@
 /// 搜索历史（P2-11）：只存「用户真正选中过的城市名」，不存输入过程。
 ///
-/// 合规（05 §9）：历史只存在本机、最多 20 条、可一键清空；不做地名索引。
+/// 合规（docs/05-接口与数据契约.md）：历史只存在本机、最多 20 条、可一键清空；不做地名索引。
 enum HistoryBucket { today, yesterday, earlier }
 
 class SearchHistoryEntry {

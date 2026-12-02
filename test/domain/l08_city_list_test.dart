@@ -1,4 +1,4 @@
-// L-08 城市列表维护与同城判定（04 §L-08）。
+// L-08 城市列表维护与同城判定。
 //
 // 断言：49.9/50.1km；定位漂移 200m 不重复；重排后 order 连续；当前位置不可删。
 import 'package:flutter_test/flutter_test.dart';

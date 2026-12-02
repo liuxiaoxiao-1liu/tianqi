@@ -1,4 +1,4 @@
-// W-12 日照时长与 UV 分档（03 §W-12）。
+// W-12 日照时长与 UV 分档（docs/03-算法.md）。
 //
 // 断言：夏季与冬季日照差；uv=2.99/3/10.99/11/null；极昼 86400 / 极夜 0。
 import 'package:flutter_test/flutter_test.dart';

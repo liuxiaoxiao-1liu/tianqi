@@ -1,4 +1,4 @@
-// C-03/C-05/E-07 仓库层编排（04 §C-03 / §C-05，02 §3.2 条件请求，E-07 健康度）。
+// C-03/C-05/E-07 仓库层编排（C-05 重试见 docs/03-算法.md，条件请求见 docs/05-接口与数据契约.md，E-07 健康度）。
 //
 // 断言：成功写缓存；失败不覆盖缓存；T-03 反例不写缓存；
 // minutely 条件请求不满足时不发请求；健康度降级后不再请求；分区独立写入。
@@ -98,7 +98,7 @@ void main() {
 
     test('minutely 成功 → 只写 minutely 分区', () async {
       await repo.watchForecast(location()).toList();
-      // 条件请求（02 §3.2）默认不触发；这里显式 force 只为验证「只写 minutely 分区」。
+      // 条件请求（见 docs/05-接口与数据契约.md）默认不触发；这里显式 force 只为验证「只写 minutely 分区」。
       await repo
           .watchMinutely(
             location(),
@@ -160,7 +160,7 @@ void main() {
     });
   });
 
-  group('02 §3.2 minutely 条件请求', () {
+  group('minutely 条件请求', () {
     test('降水概率未来 6h 全低且当前无降水 → 不发请求', () async {
       final forecast = Section<ForecastData>(
         data: forecastData(prob: 10),

@@ -1,10 +1,10 @@
-// 测试夹具：按**历史 Open-Meteo 结构**（旧版 docs/02 §5.1）构造，现用于 T-03 四道闸门回归 / T-04 / 仓库层。
+// 测试夹具：按**历史 Open-Meteo 结构**（旧版 docs/05-接口与数据契约.md）构造，现用于 T-03 四道闸门回归 / T-04 / 仓库层。
 //
 // 优先用 Dart 构造器而不是 .json 文件：便于参数化出「差 0.049 / 缺 1 个元素 / 60 个越界点」
 // 这类边界夹具，且改一个参数就能生成一份反例，不用手工维护几十份 JSON。
 library;
 
-/// 默认请求坐标（与 02 §5.1 回显一致；差 0.013，正是容差 0.05 的依据）。
+/// 默认请求坐标（与 docs/05-接口与数据契约.md 回显一致；差 0.013，正是容差 0.05 的依据）。
 const double kFixtureRespLat = 30.280952;
 const double kFixtureRespLon = 120.13083;
 
@@ -104,7 +104,7 @@ Map<String, dynamic> validForecastJson({
   };
 }
 
-/// 请求 C（空气质量）响应：48 个整点（past_days=1，02 §5.2 实测口径）。
+/// 请求 C（空气质量）响应：48 个整点（past_days=1，docs/05-接口与数据契约.md 实测口径）。
 Map<String, dynamic> validAqiJson({
   required int startTime,
   int hours = 48,

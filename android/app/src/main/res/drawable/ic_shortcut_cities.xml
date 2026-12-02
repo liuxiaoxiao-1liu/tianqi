@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    快捷方式图标：切换城市（1.8.0）。
+
+    造型来自即梦生成图（画布「天气」→ 快捷方式-切换城市v1）：
+    两栋并排的建筑剪影，左高右矮，各带白色方窗。重绘成矢量的理由
+    与「今日天气」那条相同：启动器会裁形状，位图圆外的纸白会漏出来。
+
+    色值按生成图实测：#0E4473 左楼、#8FB6F5 右楼、#9ED5D8 底、#FFFFFF 窗。
+    viewport 48：与 Android 快捷方式图标的推荐尺寸一致。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- 浅青底：填满画布，裁圆时不露白 -->
+    <path
+        android:fillColor="#FF9ED5D8"
+        android:pathData="M0,0h48v48h-48z" />
+
+    <!-- 左楼：高一些（顶 y=11），x 13–27 -->
+    <path
+        android:fillColor="#FF0E4473"
+        android:pathData="M13,11h14v26h-14z" />
+
+    <!-- 右楼：矮一些（顶 y=20），x 27–35，与左楼贴合但色阶不同 -->
+    <path
+        android:fillColor="#FF8FB6F5"
+        android:pathData="M27,20h12v17h-12z" />
+
+    <!-- 左楼三扇窗 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M17,15h4v4h-4z M21,15h2v4h-2z M17,22h4v4h-4z M21,22h2v4h-2z M17,29h4v4h-4z M21,29h2v4h-2z" />
+
+    <!-- 右楼两扇窗 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,24h3v3h-3z M34,24h2v3h-2z M30,30h3v3h-3z M34,30h2v3h-2z" />
+</vector>

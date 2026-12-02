@@ -36,7 +36,9 @@ jobs:
         run: flutter test
 
       - name: 文档与代码一致性（P4-2）
-        run: bash scripts/check_docs.sh
+        run: |
+          bash scripts/check_docs.sh
+          bash scripts/check_docs.sh --self-test
 
       - name: 构建 APK（不注入 Key，仅验证可编译）
         run: flutter build apk --debug

@@ -1,4 +1,4 @@
-// S-06 字段映射与单位归一（05 §S-06）。
+// S-06 字段映射与单位归一。
 //
 // 断言：ISO8601 解析（含 +08:00）；hourly → daily 聚合；CO 单位转换；缺失字段不猜。
 import 'package:flutter_test/flutter_test.dart';

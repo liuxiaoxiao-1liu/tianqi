@@ -1,4 +1,4 @@
-// W-07 温度曲线坐标映射（03 §W-07）。
+// W-07 温度曲线坐标映射。
 //
 // 断言：全等温不产生 NaN；单点；两点；坐标全部落在 pad 范围内；缺失点不产生 NaN。
 import 'package:flutter_test/flutter_test.dart';

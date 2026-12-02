@@ -1,4 +1,4 @@
-// W-01 WMO 代码归一（03 §W-01）。
+// W-01 WMO 代码归一。
 //
 // 断言：表中每个区间的下界与上界都落到对应枚举；100 / -1 / null → unknown。
 import 'package:flutter_test/flutter_test.dart';

@@ -1,4 +1,4 @@
-// 合规区块（§5.3）：数据源逐源署名 + 隐私说明。设置页与关于页共用。
+// 合规区块：数据源逐源署名 + 隐私说明。设置页与关于页共用。
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

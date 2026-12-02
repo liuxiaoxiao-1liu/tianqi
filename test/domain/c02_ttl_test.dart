@@ -1,4 +1,4 @@
-// C-02 TTL 分级（04 §C-02）。
+// C-02 TTL 分级。
 //
 // 断言：每档 TTL 的 0/1 秒差；fetchedAt > now（时钟回拨）视为过期。
 import 'package:flutter_test/flutter_test.dart';

@@ -1,4 +1,4 @@
-// Q-01 口径决策与降级链（03 §Q-01）。
+// Q-01 口径决策与降级链。
 //
 // 断言：四条路径（官方 CN / 自算 / 欧洲 EAQI / 隐藏）+ 自算缺 pm10 + 实况单点自算。
 import 'package:flutter_test/flutter_test.dart';

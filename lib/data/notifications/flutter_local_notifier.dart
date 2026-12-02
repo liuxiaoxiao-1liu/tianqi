@@ -12,7 +12,7 @@ import 'notification_service.dart';
 
 /// 生产实现：`flutter_local_notifications` 的本地通知（P2-2 每日 + S-3 突变）。
 ///
-/// 方案边界（见 `docs/12-专题-通知验收错误文案.md` §一、`docs/15-功能补全计划.md` S-3）：
+/// 方案边界（见 `docs/03-算法.md` 的 S-3 与「二、算法与文件映射」）：
 /// - 纯本地定时，不连服务端；App 被杀/长期没打开时内容停在最后一次成功刷新的数据；
 /// - 每天重复靠 `matchDateTimeComponents: DateTimeComponents.time`，用**城市时区**
 ///   而不是设备时区；
@@ -64,8 +64,11 @@ class FlutterLocalNotifier implements NotificationService {
     _ensureTimeZones();
     await _plugin.initialize(
       settings: const InitializationSettings(
-        // 任务约定：直接用启动图标作为通知小图标（官方更推荐专用 drawable）。
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // 1.8.0：改成**单色矢量**小图标。
+        // 原来用 `@mipmap/ic_launcher`（彩色启动图标），Android 5.0 起
+        // 通知栏的小图标是「alpha 蒙版」语义——系统只取它的透明通道再整体染色，
+        // 彩色图会被压成一块糊掉的白斑，展开通知时尤其明显。
+        android: AndroidInitializationSettings('ic_stat_weather'),
       ),
       // S-5：点击回调。插件在 Android 13+ 上通过 launch intent 的 extra 取到
       // payload 后回调这里，这时 App 已经在前台，直接推流给导航协调器。
@@ -151,6 +154,75 @@ class FlutterLocalNotifier implements NotificationService {
   }
 
   @override
+  Future<NotificationSystemStatus> systemStatus() async {
+    // 查不到就报 unknown（= 健康），避免把「查不了」显示成「坏了」。
+    try {
+      final AndroidFlutterLocalNotificationsPlugin? android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return NotificationSystemStatus.unknown;
+
+      final bool? enabled = await android.areNotificationsEnabled();
+      final List<AndroidNotificationChannel>? channels = await android
+          .getNotificationChannels()
+          .catchError((Object _) => null);
+
+      final Map<String, int> importance = <String, int>{};
+      final List<String> muted = <String>[];
+      for (final AndroidNotificationChannel channel
+          in channels ?? const <AndroidNotificationChannel>[]) {
+        // 只看自己那两个渠道：别的库（workmanager 等）建的渠道不归我们解释。
+        if (!NotificationIds.activeChannelIds.contains(channel.id)) continue;
+        importance[channel.id] = channel.importance.value;
+        // importance 0 = IMPORTANCE_NONE = 用户在系统设置里关掉了这个渠道。
+        // 1（min）只剩「在通知栏占一行」，不出横幅也不出声，等价于静默。
+        if (channel.importance.value <= 1) muted.add(channel.id);
+      }
+      return NotificationSystemStatus(
+        enabled: enabled ?? true,
+        mutedChannelIds: muted,
+        importanceOf: importance,
+      );
+    } catch (_) {
+      return NotificationSystemStatus.unknown;
+    }
+  }
+
+  @override
+  Future<List<String>> deleteLegacyChannels() async {
+    final List<String> deleted = <String>[];
+    try {
+      final AndroidFlutterLocalNotificationsPlugin? android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return deleted;
+      for (final String id in NotificationIds.legacyChannelIds) {
+        try {
+          await android.deleteNotificationChannel(channelId: id);
+          deleted.add(id);
+        } catch (_) {
+          // 渠道不存在/系统不接受：忽略，继续删下一个。
+        }
+      }
+    } catch (_) {
+      // 整个查询都不可用：当没删到，交给下次启动再试。
+    }
+    return deleted;
+  }
+
+  @override
+  Future<bool> openSystemNotificationSettings() async {
+    try {
+      final bool? ok = await _plugin.openAppNotificationSettings();
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<void> scheduleDaily({
     required int hour,
     required int minute,
@@ -192,13 +264,18 @@ class FlutterLocalNotifier implements NotificationService {
       // 与突变通知用一个统一的解码入口，冷启动时不必按 id 猜来源。
       payload: NotificationTap.daily.encode(),
       scheduledDate: next,
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           NotificationIds.dailyChannelId,
           NotificationIds.dailyChannelName,
           channelDescription: NotificationIds.dailyChannelDescription,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
+          // 1.8.0：默认档（IMPORTANCE_DEFAULT）**不会弹横幅**，只在通知栏静默添一行。
+          // 用户想要的「弹出来」必须 high，否则早上的天气提醒永远等你自己去看通知栏。
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.reminder,
+          // 「弹大」= 展开后能看到完整一行天气，而不是被截断的一小条。
+          styleInformation: BigTextStyleInformation(body, contentTitle: title),
         ),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -249,7 +326,7 @@ class FlutterLocalNotifier implements NotificationService {
           // S-5：带 payload，点通知才知道该跳哪一页（纯 JSON，跨层安全）。
           payload: NotificationTap.forChange(plan.change).encode(),
           scheduledDate: at,
-          notificationDetails: _changeDetails,
+          notificationDetails: _changeDetails(message.title, message.body),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           // 突变是一次性事件：不重复，不加 matchDateTimeComponents。
         );
@@ -319,21 +396,30 @@ class FlutterLocalNotifier implements NotificationService {
       body: message.body,
       // S-5：立即弹的这条（官方预警）同样要带 payload，否则点开只能回主屏。
       payload: NotificationTap.forChange(change).encode(),
-      notificationDetails: _changeDetails,
+      notificationDetails: _changeDetails(message.title, message.body),
     );
   }
 
-  static const NotificationDetails _changeDetails = NotificationDetails(
-    android: AndroidNotificationDetails(
-      NotificationIds.changeAlertChannelId,
-      NotificationIds.changeAlertChannelName,
-      channelDescription: NotificationIds.changeAlertChannelDescription,
-      // 比每日通知重要：这是「马上要发生」的事，值得占一行并出声。
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-    ),
-  );
+  /// 突变通知的大号样式：正文会被判定层补上具体数值，必须走 BigText，
+  /// 否则折叠状态下只剩一行省略号。
+  static NotificationDetails _changeDetails(String title, String body) =>
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          NotificationIds.changeAlertChannelId,
+          NotificationIds.changeAlertChannelName,
+          channelDescription: NotificationIds.changeAlertChannelDescription,
+          // 比每日通知重要：这是「马上要发生」的事，值得占一行并出声。
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.reminder,
+          // 1.8.0：大号样式。正文带「（约 30 分钟后）」这类数值，默认样式会被
+          // 折叠成一行省略号，展开后才看得全——而用户就是要在锁屏上一眼读完。
+          styleInformation: BigTextStyleInformation(
+            body,
+            contentTitle: title,
+          ),
+        ),
+      );
 
   static bool _isChangeAlertId(int id) =>
       id >= NotificationIds.changeAlertBase && id <= NotificationIds.changeAlertMax;

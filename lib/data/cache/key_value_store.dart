@@ -10,7 +10,7 @@ abstract class KeyValueStore {
   Future<Set<String>> keys();
 }
 
-/// SharedPreferences 单文件实现（预算 240KB，设计文档 §5.4）。
+/// SharedPreferences 单文件实现（预算 240KB，docs/06-测试与质量.md）。
 class PrefsKeyValueStore implements KeyValueStore {
   SharedPreferences? _prefs;
 

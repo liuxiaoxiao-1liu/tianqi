@@ -47,7 +47,7 @@ const int kFullDayToleranceSec = 60;
 /// 2. 否则用 `sunset - sunrise`（绝对秒差，天然 DST 安全）；
 /// 3. 两者都没有 → `PolarState.unknown`，UI 显示「—」，**不猜**。
 ///
-/// 为什么不能靠「sunrise == sunset」判极昼（03 §W-12 原文的写法）：
+/// 为什么不能靠「sunrise == sunset」判极昼（docs/03-算法.md 原文的写法）：
 /// 实测 2026-11-15 / 2025-12-21：
 /// - 极夜（特罗姆瑟 12-21、朗伊尔城 12-21）：`sunrise == sunset == 当地 00:00`，`daylight_duration = 0`；
 /// - 极昼（麦克默多 11-15）：`sunrise = 当地 00:00`、`sunset = 次日 00:00`，`daylight_duration = 86400`。

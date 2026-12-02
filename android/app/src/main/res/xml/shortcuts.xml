@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    App 快捷方式（1.8.0）：长按桌面图标直接进常用页面。
+
+    ## 为什么只有两项
+    快捷方式的价值是「少点两下」。主屏已经是 Open App 的默认落点，
+    不需要再来一条；设置页也不常用。真正值得直达的是：
+    1. 今日天气详情（= 主屏但明确回归根路由，避免长按后还停在上次的二级页）
+    2. 城市列表（换城市的入口，藏得最深）
+
+    ## 语义载体
+    两个快捷方式都不自己实现路由，而是各带一个 payload 字符串，
+    由 Dart 侧统一解析（见 `lib/domain/navigation/app_shortcut.dart`）。
+    这样 Kotlin 侧不需要知道 Flutter 的页面结构，将来加页面也只改 Dart。
+
+    ## targetClass 与 action
+    必须显式写 targetClass，否则部分启动器会拿不到落点。
+    action 用 `<package>.SHORTCUT` 前缀，避免与别家应用的 action 撞车。
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_today"
+        android:shortcutId="today"
+        android:shortcutLongLabel="@string/shortcut_today_long"
+        android:shortcutShortLabel="@string/shortcut_today_short">
+        <intent
+            android:action="com.qinglan.weather.SHORTCUT"
+            android:targetClass="com.qinglan.weather.MainActivity"
+            android:targetPackage="com.qinglan.weather" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cities"
+        android:shortcutId="cities"
+        android:shortcutLongLabel="@string/shortcut_cities_long"
+        android:shortcutShortLabel="@string/shortcut_cities_short">
+        <intent
+            android:action="com.qinglan.weather.SHORTCUT"
+            android:targetClass="com.qinglan.weather.MainActivity"
+            android:targetPackage="com.qinglan.weather" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+</shortcuts>

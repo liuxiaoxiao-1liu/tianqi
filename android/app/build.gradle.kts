@@ -31,7 +31,7 @@ android {
 
     defaultConfig {
         applicationId = "com.qinglan.weather"
-        // 最低 Android 8.0（API 26）—— 覆盖 95%+ 在用设备，Flutter 默认下限（设计文档 §1.3 / D6）
+        // 最低 Android 8.0（API 26）—— 覆盖 95%+ 在用设备，Flutter 默认下限（docs/README.md  / D6）
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

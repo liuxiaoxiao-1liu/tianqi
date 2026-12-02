@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    通知栏小图标（1.8.0 起）。
+
+    Android 从 5.0 起把小图标当**alpha 蒙版**用：系统只取透明通道，再整体染成
+    状态栏颜色。所以这里所有 path 都必须是纯白实心/描边、透明背景——
+    原来借 `@mipmap/ic_launcher`（彩色自适应图标）会在通知栏被压成一块糊白，
+    展开成大号通知时尤其明显。
+
+    图形取自 `ic_launcher_monochrome.xml`（暖阳 + 三条山脊），但**简化了描边**：
+    24dp 的蒙版尺寸下 3 条山脊会糊成一片，所以只留日轮 + 一道主山脊 + 一道远景，
+    保证在 24×24 里仍能读出「山与太阳」。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 日轮：实心圆，右上角 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M17.2,6.4a3.1,3.1 0 1,1 6.2,0a3.1,3.1 0 1,1 -6.2,0z" />
+
+    <!-- 主山脊 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0.6,22 L7.4,13.6 L11.2,17.8 L14.4,14.2 L23.4,22 Z" />
+
+    <!-- 远景山脊：比主脊浅一档，靠留白区分层次（蒙版下同色，靠轮廓错位可辨） -->
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M10.6,22 L15.4,16.4 L18.2,19.4 L20.4,17 L23.4,20.2 L23.4,22 Z" />
+</vector>

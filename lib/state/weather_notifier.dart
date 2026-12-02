@@ -60,7 +60,7 @@ class WeatherState {
 /// 合成 ViewData 所需的输入快照。
 ///
 /// 设置变化（单位 / AQI 口径）时必须用同一份输入重算 ViewData，
-/// 否则「改了单位要等下一次加载才生效」——见 docs/journal/defects.md 第 12 条。
+/// 否则「改了单位要等下一次加载才生效」——见 docs/02-前端.md。
 class _ComposeArgs {
   const _ComposeArgs({
     required this.loc,
@@ -164,7 +164,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
     return const WeatherState();
   }
 
-  /// 切换城市并立即加载（§3.4：有缓存立刻显示，再后台刷新）。
+  /// 切换城市并立即加载（有缓存立刻显示，再后台刷新）。
   Future<void> loadCity(Location loc, {bool force = false}) async {
     _loadingId = loc.id;
     await _load(loc, force: force);
@@ -187,7 +187,7 @@ class WeatherNotifier extends Notifier<WeatherState> {
     // P2-12：冷启动只埋一次；被 token 作废的那次不提交。
     final trace = _coldStartTraceClaimed ? null : StartupTrace();
 
-    // ---- 阶段 1：缓存预热（有缓存先出屏，§3.1 首帧 ≤ 400ms）----
+    // ---- 阶段 1：缓存预热（有缓存先出屏 首帧 ≤ 400ms）----
     trace?.mark(StartupMarks.cacheReadStart);
     final snapshot = await repo.readSnapshot(loc);
     if (token != _loadToken) return;

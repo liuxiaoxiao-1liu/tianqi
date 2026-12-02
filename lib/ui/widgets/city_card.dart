@@ -14,7 +14,7 @@ import '../../state/providers.dart';
 /// 城市列表卡片。
 ///
 /// 温度来自 `repositoryProvider.readSnapshot(loc)`（纯本地缓存读取），
-/// 没有缓存就显示「—」，**不为列表页发网络请求**（§4.2）。
+/// 没有缓存就显示「—」，**不为列表页发网络请求**。
 class CityCard extends ConsumerStatefulWidget {
   const CityCard({
     required this.record,

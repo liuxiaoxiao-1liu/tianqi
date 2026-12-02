@@ -37,7 +37,18 @@ const int kChangeAlertReplanDriftSeconds = 900;
 const int kChangeAlertMaxPostponeSeconds = 2 * 3600;
 
 /// 突变通知的 Android 渠道 id。
-const String kChangeAlertChannelId = 'change_alerts';
+///
+/// **带 `_v2` 后缀是硬需求，不是版本洁癖**：Android 的渠道重要性一旦创建
+/// 就不可修改（`NotificationManager.createNotificationChannel` 只对同名渠道
+/// 更新名称/描述，importance 被系统锁死）。1.8.0 之前这个渠道是
+/// `change_alerts`，重要性 high 但用户装上后仍可能被系统记为默认档；
+/// 要让「弹大横幅」真的生效，只能换一个新 id 重建渠道，并把旧渠道删掉。
+const String kChangeAlertChannelId = 'change_alerts_v2';
+
+/// 已被 1.8.0 取代的旧渠道 id（仅用于删除，不用于排程）。
+///
+/// 留着它是为了让升级上来的用户不在系统设置里看到两个同名渠道。
+const String kLegacyChangeAlertChannelId = 'change_alerts';
 
 /// 突变通知的 Android 渠道名称。
 const String kChangeAlertChannelName = '天气提醒';

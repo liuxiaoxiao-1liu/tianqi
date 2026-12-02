@@ -1,6 +1,6 @@
 # 晴岚天气（tianqi）
 
-按 `docs/` 下文档实现的 Android 天气 App：算法层（`lib/domain/`）为纯函数层，**67 条算法登记 / 8 个前缀组**（T/W/Q/C/L/S/U/E，清单、函数名与阈值见 [`docs/03-算法.md`](docs/03-算法.md)），Flutter 3.50 / Dart 3.14，本地优先、无账号、无广告、无遥测。
+按 `docs/` 下文档实现的 Android 天气 App：算法层（`lib/domain/`）为纯函数层，**73 条算法登记 / 8 个前缀组**（T/W/Q/C/L/S/U/E，清单、函数名与阈值见 [`docs/03-算法.md`](docs/03-算法.md)），Flutter 3.50 / Dart 3.14，本地优先、无账号、无广告、无遥测。
 
 **状态（2026-11-30）**：文档基线 **v1.0**。上架阻断项已落地——正式签名（自有证书）、包名
 `com.qinglan.weather`、应用更名「晴岚天气」+ 自有图标、首启隐私同意与独立隐私政策页、
@@ -128,7 +128,7 @@ lib/
 | 能力位 | forecast/hourly/daily/minutely/alert/aqiCn/geocode 全部实现；预警/官方 AQI 不再降级 |
 | 署名 | 设置页/关于页按《注明来源》条款标注和风天气并附链接；预警保留原始发布机构与时间 |
 | 隐私 | 权限只有 7 个：`INTERNET` / `ACCESS_NETWORK_STATE`（读连通性，C-11）/ `ACCESS_COARSE_LOCATION`（大致）/ `ACCESS_FINE_LOCATION`（精确，可选）/ `POST_NOTIFICATIONS`（开通知才申请）/ `RECEIVE_BOOT_COMPLETED`（开机重排通知）/ `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（引导用户关电池优化）。均为普通权限，安装即授予；没有后台位置、没有精确闹钟、无 `VIBRATE`/`WAKE_LOCK`/`FOREGROUND_SERVICE`。坐标只保存在本机（缓存快照 + `location:lastKnown` 48h，过期即删），**不上传、不参与系统云备份**；加速度计只用于背景视差、不落盘；无远程上报。文案与实现一致（权限以 [`docs/07-发布与合规.md`](docs/07-发布与合规.md) 与 release 合并清单为准） |
-| 地理数据红线 | 不做本地城市库/索引（05 §9）；搜索只按用户查询实时请求，L-07 缓存 ≤50 条 |
+| 地理数据红线 | 不做本地城市库/索引（docs/05-接口与数据契约.md）；搜索只按用户查询实时请求，L-07 缓存 ≤50 条 |
 
 > ⚠️ 和风免费额度 5 万次/月，但**一轮刷新约 7 次 HTTP**（预报拆 3 个端点 + 预警 + AQI + AQI 趋势 + 分钟级）→ 1,000 DAU 的月成本需按实际轮次估算，刷新间隔调档见 [`docs/05-接口与数据契约.md`](docs/05-接口与数据契约.md)。
 > `RequestBudget` 的日上限按「刷新间隔 × 分区数 + 手动余量」推导（15 分钟档 = 520 分区请求/天），**不会再出现 15 分钟档半天就静默停刷**（P1-1，有 24h 模拟测试）。
@@ -138,7 +138,7 @@ lib/
 > **数字只在一处维护**：测试门禁数据在 [`docs/06-测试与质量.md`](docs/06-测试与质量.md)。这里只留结论，避免多处抄写漂移
 
 - `dart analyze` 零告警；`tool/layer_check.dart` 分层检查通过（层数 core→domain→data→state→ui）
-- `scripts/check_docs.sh` 断言全绿（包名/签名/隐私承诺/常量/依赖/规模）
+- `scripts/check_docs.sh` 全绿（规则 R1–R14：引用一致性、双向覆盖、规则对账、数字口径）；`--self-test` 验证门禁自身仍有效
 - `flutter test` 全绿；用例数、覆盖率、包体、冷启动与帧时数字见 `docs/06-测试与质量.md`
 - 真机（OnePlus PLR110 / Android 16）已验证：端到端 4/4、分享面板、定位锁定（福建省·湖里）、
   桌面小组件真实数据、深色模式与隐私文案一致

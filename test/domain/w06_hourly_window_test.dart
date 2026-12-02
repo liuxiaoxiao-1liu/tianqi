@@ -1,4 +1,4 @@
-// W-06 逐小时窗口切片（03 §W-06）。
+// W-06 逐小时窗口切片。
 //
 // 断言：now 正好整点 / 整点后 59 秒 / now 早于全部 / now 晚于全部 / count = 0。
 import 'package:flutter_test/flutter_test.dart';

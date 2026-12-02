@@ -66,6 +66,13 @@ class _Call {
   int get importance => platformSpecifics['importance']! as int;
   int get priority => platformSpecifics['priority']! as int;
 
+  /// 1.8.0：大号样式在通道参数里是 `style` 枚举 + `styleInformation` 子映射。
+  int? get style => platformSpecifics['style'] as int?;
+  Map<Object?, Object?>? get styleInformation =>
+      platformSpecifics['styleInformation'] as Map<Object?, Object?>?;
+  bool get ongoing => platformSpecifics['ongoing'] == true;
+  bool get autoCancel => platformSpecifics['autoCancel'] != false;
+
   bool get isRepeating => _raw.containsKey('matchDateTimeComponents');
 }
 
@@ -79,6 +86,12 @@ class _Recorder {
   List<Map<Object?, Object?>> pending = <Map<Object?, Object?>>[];
   bool failPending = false;
   bool notificationsEnabled = true;
+
+  /// `getNotificationChannels` 的返回（1.8.0 渠道自检）。
+  List<Map<Object?, Object?>>? channels = <Map<Object?, Object?>>[];
+
+  /// 被删掉的渠道 id（1.8.0 旧渠道迁移）。
+  final List<String> deletedChannels = <String>[];
 
   /// 这些 id 的 zonedSchedule 抛 ArgumentError（模拟时刻刚好过期）。
   Set<int> throwIds = <int>{};
@@ -118,6 +131,13 @@ class _Recorder {
         return true;
       case 'areNotificationsEnabled':
         return notificationsEnabled;
+      case 'getNotificationChannels':
+        return channels;
+      case 'deleteNotificationChannel':
+        deletedChannels.add(
+          (call.arguments as Map<Object?, Object?>)['channelId']! as String,
+        );
+        return null;
       case 'getNotificationAppLaunchDetails':
         if (failLaunchDetails) {
           throw PlatformException(code: 'unavailable');
@@ -146,6 +166,23 @@ WeatherChange _change({
   valueText: valueText,
   cityId: cityId,
 );
+
+/// 系统里一个通知渠道的原始映射（`getNotificationChannels` 的返回元素）。
+Map<Object?, Object?> _channel(String id, Importance importance) =>
+    <Object?, Object?>{
+      'id': id,
+      'name': id,
+      'description': '',
+      'groupId': null,
+      'showBadge': true,
+      'importance': importance.value,
+      'bypassDnd': false,
+      'playSound': true,
+      'enableVibration': true,
+      'vibrationPattern': null,
+      'enableLights': false,
+      'ledColor': null,
+    };
 
 List<ChangeAlertPlan> _plans(
   List<WeatherChange> changes, {
@@ -218,18 +255,50 @@ void main() {
       expect(call.body, isNot(contains('changeStrongWind')));
     });
 
-    test('渠道：change_alerts / 天气提醒 / high 重要度与优先级', () async {
+    test('渠道：change_alerts_v2 / 天气提醒 / high 重要度与优先级', () async {
       final FlutterLocalNotifier n = FlutterLocalNotifier();
       await n.scheduleChangePlans(
         _plans(<WeatherChange>[_change()]),
         now: kNow,
       );
       final _Call call = recorder.zoned.single;
-      expect(call.channelId, 'change_alerts');
+      // 1.8.0：渠道 id 必须带 _v2——旧 id 的重要性已被系统锁死，改不动。
+      expect(call.channelId, 'change_alerts_v2');
       expect(call.channelName, '天气提醒');
       expect(call.importance, Importance.high.value);
       expect(call.priority, Priority.high.value);
       expect(call.channelId, isNot(NotificationIds.dailyChannelId));
+      // 渠道换代后旧 id 不该再被任何排程用到。
+      expect(call.channelId, isNot(kLegacyChangeAlertChannelId));
+    });
+
+    test('大号样式：走 BigText 且正文全文都在（不是被省略的一行）', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleChangePlans(
+        _plans(<WeatherChange>[_change()]),
+        now: kNow,
+      );
+      final _Call call = recorder.zoned.single;
+      // AndroidNotificationStyle.bigText = 1（defaultStyle = 0）。
+      expect(call.style, 1);
+      expect(call.styleInformation, isNotNull);
+      expect(
+        call.styleInformation!['bigText'],
+        contains('阵风较强'),
+      );
+      // 折叠状态下用户看到的是 contentTitle/body，展开后是 bigText。
+      expect(call.styleInformation!['contentTitle'], '大风要来了');
+    });
+
+    test('不设 ongoing：通知可以被划掉（1.8.0 明确不锁通知栏）', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleChangePlans(
+        _plans(<WeatherChange>[_change()]),
+        now: kNow,
+      );
+      final _Call call = recorder.zoned.single;
+      expect(call.ongoing, isFalse);
+      expect(call.autoCancel, isTrue);
     });
 
     test('官方预警 → 立即 show，不定时排程', () async {
@@ -396,6 +465,96 @@ void main() {
     });
   });
 
+  group('1.8.0 系统状态自检（权限在 ≠ 能弹出来）', () {
+    test('两个渠道都是 high → 健康', () async {
+      recorder.notificationsEnabled = true;
+      recorder.channels = <Map<Object?, Object?>>[
+        _channel(NotificationIds.dailyChannelId, Importance.high),
+        _channel(NotificationIds.changeAlertChannelId, Importance.high),
+      ];
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.enabled, isTrue);
+      expect(s.mutedChannelIds, isEmpty);
+      expect(s.isHealthy, isTrue);
+      expect(s.importanceOf[NotificationIds.dailyChannelId], 4);
+    });
+
+    test('渠道被用户关掉（importance 0）→ 报出来，而不是只报「有权限」', () async {
+      recorder.notificationsEnabled = true;
+      recorder.channels = <Map<Object?, Object?>>[
+        _channel(NotificationIds.dailyChannelId, Importance.high),
+        _channel(NotificationIds.changeAlertChannelId, Importance.none),
+      ];
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.enabled, isTrue);
+      expect(s.mutedChannelIds, <String>[
+        NotificationIds.changeAlertChannelId,
+      ]);
+      expect(s.needsAttention, isTrue);
+    });
+
+    test('渠道降到 min（只剩占位、不出横幅）也算静默', () async {
+      recorder.channels = <Map<Object?, Object?>>[
+        _channel(NotificationIds.dailyChannelId, Importance.min),
+      ];
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.mutedChannelIds, <String>[NotificationIds.dailyChannelId]);
+    });
+
+    test('系统总闸关掉 → enabled=false', () async {
+      recorder.notificationsEnabled = false;
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.enabled, isFalse);
+      expect(s.needsAttention, isTrue);
+    });
+
+    test('查不到渠道列表 → 不误报成「坏了」', () async {
+      recorder.channels = null;
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.enabled, isTrue);
+      expect(s.mutedChannelIds, isEmpty);
+      expect(s.needsAttention, isFalse);
+    });
+
+    test('别家渠道（如 workmanager）被关掉不归我们解释', () async {
+      recorder.channels = <Map<Object?, Object?>>[
+        _channel(NotificationIds.dailyChannelId, Importance.high),
+        _channel('workmanager_foreground', Importance.none),
+      ];
+      final NotificationSystemStatus s =
+          await FlutterLocalNotifier().systemStatus();
+      expect(s.mutedChannelIds, isEmpty);
+    });
+  });
+
+  group('1.8.0 旧渠道迁移', () {
+    test('删掉的正是 1.8.0 之前那两个 id', () async {
+      final List<String> deleted =
+          await FlutterLocalNotifier().deleteLegacyChannels();
+      expect(deleted, isNotEmpty);
+      expect(recorder.deletedChannels, contains('daily_weather'));
+      expect(recorder.deletedChannels, contains('change_alerts'));
+      // 绝不能把正在用的渠道删掉。
+      expect(recorder.deletedChannels, isNot(contains(NotificationIds.dailyChannelId)));
+      expect(
+        recorder.deletedChannels,
+        isNot(contains(NotificationIds.changeAlertChannelId)),
+      );
+    });
+
+    test('平台不支持删除 → 返回空、不抛异常', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final List<String> deleted =
+          await FlutterLocalNotifier().deleteLegacyChannels();
+      expect(deleted, isEmpty);
+    });
+  });
+
   group('每日通知不受影响（回归）', () {
     test('scheduleDaily 仍然用 1001 + daily 渠道 + 每日重复', () async {
       final FlutterLocalNotifier n = FlutterLocalNotifier();
@@ -410,6 +569,24 @@ void main() {
       expect(call.id, NotificationIds.daily);
       expect(call.channelId, NotificationIds.dailyChannelId);
       expect(call.isRepeating, isTrue);
+    });
+
+    test('每日通知也升级成 high + 大号（原来默认档根本不弹横幅）', () async {
+      final FlutterLocalNotifier n = FlutterLocalNotifier();
+      await n.scheduleDaily(
+        hour: 7,
+        minute: 30,
+        title: '晴岚天气 · 今日',
+        body: '杭州 16°C 阴，20°C / 10°C',
+        tzName: 'Asia/Shanghai',
+      );
+      final _Call call = recorder.zoned.single;
+      expect(call.importance, Importance.high.value);
+      expect(call.priority, Priority.high.value);
+      expect(call.style, 1);
+      expect(call.styleInformation!['bigText'], contains('杭州 16°C'));
+      // 每日通知不锁通知栏。
+      expect(call.ongoing, isFalse);
     });
 
     test('排突变不会影响已排的每日通知（不同 id 段）', () async {

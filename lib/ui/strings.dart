@@ -144,6 +144,13 @@ abstract final class UiStrings {
   static const String changePermissionDenied = '未授予通知权限，天气提醒不会弹出。请在系统设置中允许通知。';
   static const String changePermissionHint = '系统通知权限未开启，提醒不会显示。';
 
+  // 1.8.0：权限在 ≠ 能弹出来。用户可以在系统设置里单独关掉某个渠道，
+  // 那时开关还亮着、本次也不报错，只有这句提示能解释「为什么没收到」。
+  static const String notificationChannelOff = '系统里「晴岚天气」的通知被关闭了，提醒不会弹出。';
+  static const String notificationChannelMuted = '系统把「天气提醒」通知渠道关掉或调成静音了，提醒不会弹出。';
+  static const String notificationOpenSettings = '去系统设置';
+  static const String notificationOpenFailed = '没能打开系统设置，请手动进入「设置 → 应用 → 晴岚天气 → 通知」。';
+
   // 1.5.0 后台可靠性：国产 ROM 会压住后台任务，用户看到的是「开关亮着却收不到」。
   static const String backgroundLimitTitle = '让提醒更可靠';
   static const String backgroundLimitBody =
@@ -191,6 +198,11 @@ abstract final class UiStrings {
   // 桌面小组件（P2-3）
   static const String widgetSection = '桌面小组件';
   static const String widgetHint = '小组件只显示城市、温度与天气，不含坐标。';
+  // 1.8.0：后台会更新数据，但桌面重画由系统按 30 分钟广播——不写清楚，
+  // 用户会以为「改了但没生效」是 bug。
+  static const String widgetRefreshHint = '关闭 App 后仍会自动更新，桌面上最多延迟约 30 分钟生效。';
+  static const String widgetLastWrite = '上次更新：';
+  static const String widgetNeverWritten = '尚未写入（打开应用后即会更新）';
   static const String widgetAddWide = '添加 4×2';
   static const String widgetAddSmall = '添加 2×2';
   static const String widgetPinRequested = '已请求添加，请在桌面确认';
@@ -202,7 +214,7 @@ abstract final class UiStrings {
   static const String sceneBackgroundHint = '关闭后使用渐变背景，更省电。';
   static const String aboutEntry = '关于天气与数据来源';
   static const String version = '版本';
-  static const String appVersion = '1.7.0';
+  static const String appVersion = '1.8.0';
   static const String changelogTitle = '更新日志';
   static const String licensesTitle = '开源许可';
 
@@ -211,7 +223,7 @@ abstract final class UiStrings {
   static const String diagnosticsCopied = '诊断包已复制到剪贴板';
   static const String diagnosticsFailed = '诊断包导出失败';
 
-  // 数据来源 / 合规（§5.3）
+  // 数据来源 / 合规
   static const String dataSourceSection = '数据来源';
   /// 紧随署名的覆盖面说明：署名行已经点过数据源名字，这里不再重复一遍。
   /// 手动分成两行：中文单行折行时会把「城市搜索」拆成「城市搜/索」，留一个孤字。
@@ -231,7 +243,7 @@ abstract final class UiStrings {
       '两者都不上传、也不参与系统云备份。';
   static const String privacyMore = '查看完整隐私政策';
 
-  /// 隐私文案必须与实现逐条对应（2026-11-20 校正，见 设计文档 §5.3 / 06 D-16）：
+  /// 隐私文案必须与实现逐条对应（2026-11-20 校正，见 docs/07-发布与合规.md 的隐私十节）：
   /// 坐标确实落盘——`Snapshot.toCacheJson()` 写入 `location.toJson()`（缓存键与离线展示需要），
   /// `LocationService` 另存 `location:lastKnown` 48h；两者都只在本机应用目录、不上报。
   /// 改动实现（例如缓存去掉 lat/lon）必须同步改这段文案，`test/ui/legal_sections_test.dart` 会拦住回退。

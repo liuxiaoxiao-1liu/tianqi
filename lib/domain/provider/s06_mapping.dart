@@ -4,7 +4,7 @@ import 'capability.dart';
 
 /// S-06 字段映射与单位归一。
 ///
-/// 不同源字段名、单位、编码都不同，必须收敛到内部模型（02 §7）。
+/// 不同源字段名、单位、编码都不同，必须收敛到内部模型（docs/05-接口与数据契约.md）。
 /// 缺失字段策略：按能力降级，不猜；**一律不允许用 0 填充**（T-02）。
 class ProviderMapping {
   const ProviderMapping({
@@ -126,7 +126,7 @@ const Map<String, String> _kQWeatherTypes = {
 /// - 有 `adm1/adm2/type/rank`，无需靠人口猜行政区；
 /// - 有 `tz`，省掉一次时区推断；
 /// - `rank` 作为人口缺失时的排序信号（见 L-03）；
-/// - **不做本地索引/预下载**（05 §9 合规红线）：只在用户查询时实时请求。
+/// - **不做本地索引/预下载**（docs/05-接口与数据契约.md 合规红线）：只在用户查询时实时请求。
 List<GeoCandidate> geoCandidatesFromQWeather(Map<String, dynamic> json) {
   final raw = json['location'];
   final list = raw is List

@@ -99,7 +99,7 @@ void main() {
           valueText: v,
         );
         expect(m.body, UiStrings.changeRainEndingBody);
-        expect(m.body, isNot(contains('（）')));
+        expect(m.body, isNot(contains('')));
         expect(m.body, isNot(contains('()')));
       }
     });

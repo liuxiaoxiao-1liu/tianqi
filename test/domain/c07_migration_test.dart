@@ -1,4 +1,4 @@
-// C-07 缓存 schema 版本迁移（04 §C-07）。
+// C-07 缓存 schema 版本迁移。
 //
 // 断言：同版本直读；高版本丢弃；1→3 连续迁移；中间步抛异常丢弃；缺失迁移函数丢弃。
 import 'package:flutter_test/flutter_test.dart';

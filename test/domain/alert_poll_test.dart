@@ -39,7 +39,7 @@ void main() {
       );
     });
 
-    test('总开关关闭 → 不轮询、取消注册', () {
+    test('总开关关闭且无小组件 → 不轮询、取消注册', () {
       const AppSettings settings = AppSettings(changeAlertsEnabled: false);
       expect(shouldPollOfficialAlerts(settings), isFalse);
       expect(
@@ -48,7 +48,7 @@ void main() {
       );
     });
 
-    test('总开关开着但「灾害预警」类被关 → 不轮询、取消注册', () {
+    test('总开关开着但「灾害预警」类被关、无小组件 → 取消注册', () {
       const AppSettings settings = AppSettings(
         disabledChangeKinds: <WeatherChangeKind>{
           WeatherChangeKind.officialAlert,
@@ -58,6 +58,36 @@ void main() {
       expect(
         alertPollRegistrationFor(settings),
         AlertPollRegistration.cancel,
+      );
+    });
+
+    // 1.8.0：同一个周期任务还要刷新桌面小组件。
+    // 「关掉提醒」= 别弹通知，不等于「桌面上的卡片可以停更」。
+    test('关掉提醒但桌面上有小组件 → 任务必须留着', () {
+      const AppSettings settings = AppSettings(changeAlertsEnabled: false);
+      expect(
+        alertPollRegistrationFor(settings, hasWidget: true),
+        AlertPollRegistration.register,
+      );
+    });
+
+    test('关掉提醒且没有小组件 → 才真的取消', () {
+      const AppSettings settings = AppSettings(changeAlertsEnabled: false);
+      expect(
+        alertPollRegistrationFor(settings),
+        AlertPollRegistration.cancel,
+      );
+    });
+
+    test('提醒开着时，有无小组件都照样注册（提醒优先）', () {
+      const AppSettings settings = AppSettings();
+      expect(
+        alertPollRegistrationFor(settings, hasWidget: false),
+        AlertPollRegistration.register,
+      );
+      expect(
+        alertPollRegistrationFor(settings, hasWidget: true),
+        AlertPollRegistration.register,
       );
     });
 

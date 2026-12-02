@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/api/qweather_api.dart';
 import '../../data/diagnostics/diagnostic_report.dart';
+import '../../data/widgets/widget_prefs.dart';
 import '../../domain/cache_policy/c06_lru.dart';
 import '../../domain/models/legal_consent.dart';
 import '../changelog.dart';
 import '../strings.dart';
+import '../../state/alert_poll_notifier.dart';
 import '../../state/providers.dart';
 
 /// 采集运行时信息并拼成诊断包（P2-9）。
@@ -52,7 +54,40 @@ Future<String> buildDiagnostics(WidgetRef ref) async {
     errorLogLines: errorLog.records.map((r) => r.formatLine()).toList(),
     backgroundHealthy: background.isHealthy,
     backgroundManufacturer: background.manufacturer,
+    // 1.8.0：两处「应用外面」的状态。
+    notification: NotificationDiagnostics(
+      systemEnabled: ref.read(notificationProvider).system.enabled,
+      mutedChannelIds:
+          ref.read(notificationProvider).system.mutedChannelIds,
+      dailyEnabled: ref.read(notificationProvider).enabled,
+      changeAlertsEnabled: settings.changeAlertsEnabled,
+      workerRegistered: ref.read(alertPollProvider).registered,
+    ),
+    widget: WidgetDiagnostics(
+      lastWriteAtMillis: await _widgetLastWrite(),
+      hasWidgets: await _hasWidgets(ref),
+    ),
   );
+}
+
+/// 小组件最后一次写入时刻（epoch 毫秒）。读不到返回 null。
+Future<int?> _widgetLastWrite() async {
+  try {
+    return await WidgetPrefs().readUpdatedAtMillis();
+  } catch (_) {
+    // 在后台引擎之外读同一个 prefs 文件理论上正常，但某些 ROM 会锁文件；
+    // 诊断包里少一行，总比导出失败强。
+    return null;
+  }
+}
+
+/// 桌面上有没有小组件实例（1.8.0）。
+Future<bool> _hasWidgets(WidgetRef ref) async {
+  try {
+    return await ref.read(homeWidgetServiceProvider).hasWidgets();
+  } catch (_) {
+    return false;
+  }
 }
 
 String _consentLabel(ConsentStatus status) => switch (status) {

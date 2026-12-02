@@ -35,7 +35,7 @@ class ErrorClassification {
   final ErrorAction action;
   final bool retryable;
 
-  /// 角标用的短文案（设计文档 §5.2：可见但克制，不弹窗）。
+  /// 角标用的短文案（docs/02-前端.md：可见但克制，不弹窗）。
   ///
   /// P2-8：几类失败必须一眼能分开——
   /// - [ErrorKind.configMissing]：配置问题（「数据源未配置」），重试也没用；

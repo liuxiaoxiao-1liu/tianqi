@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 晴空渐变底：与 tool/make_icon.py 的 SKY_TOP → SKY_BOTTOM 一致。 -->
+<!--
+    自适应图标背景（1.8.0 改版）：晴空渐变。
+
+    色值 1.8.0 按即梦生成图实测调整：参考图顶部是清透的青蓝 #B6E9EC、
+    底部偏暖黄 #F6EABA，比原来那版（#B0DBF6 → #FFF1D6）更青、更克制。
+    原来的版本偏蓝紫，与 App 内的日间渐变（#4A90D9 → #B7D9F0）并排看时
+    会显得像两个产品。
+
+    这个文件只被 mipmap-anydpi-v26/ic_launcher.xml 引用（自适应图标），
+    旧版 launcher 的位图兜底由 tool/make_icon.py 生成。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -14,8 +24,8 @@
                 android:startY="0"
                 android:endX="54"
                 android:endY="108"
-                android:startColor="#B0DBF6"
-                android:endColor="#FFF1D6" />
+                android:startColor="#FFB6E9EC"
+                android:endColor="#FFF6EABA" />
         </aapt:attr>
     </path>
 </vector>

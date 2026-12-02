@@ -8,7 +8,7 @@ import 'error_mapper.dart';
 
 /// 极简 HTTP 客户端：GET + JSON，超时与错误统一收敛。
 ///
-/// 为什么不用 dio（02 §11）：请求只有 GET + JSON，重试/超时我们已在 C-05 自己实现，
+/// 为什么不用 dio（docs/01-架构与工程总览.md）：请求只有 GET + JSON，重试/超时我们已在 C-05 自己实现，
 /// 引入拦截器库会出现双份重试打架。
 class JsonHttpClient {
   JsonHttpClient({
@@ -66,5 +66,5 @@ class JsonHttpClient {
   void close() => _client.close();
 }
 
-/// 允许注入的响应函数（测试用假 HTTP，不 mock 网络库内部 —— §2.3 契约测试要求）。
+/// 允许注入的响应函数（测试用假 HTTP，不 mock 网络库内部 —— 契约测试要求）。
 typedef FakeHttpGet = Future<Result<Map<String, dynamic>>> Function(Uri uri);

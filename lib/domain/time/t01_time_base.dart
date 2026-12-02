@@ -5,7 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 /// 用途：把「当地墙上时间」与「绝对时刻」彻底分开，避免跨时区/跨夏令时错位。
 /// 输入：`t`、IANA 时区名；输出：整点/日界/同日本地日判定。
 ///
-/// 关键决策（03 §T-01）：
+/// 关键决策（docs/03-算法.md）：
 /// 1. 请求恒带 `timeformat=unixtime`，响应 time 全是绝对秒；
 /// 2. 正常路径一律按 `timezone` 字段查 tzdb，`utc_offset_seconds` 只在缺少 tzdb 时兜底；
 /// 3. 禁止 `24 - hour` 写法：DST 日只有 23/25 小时，剩余时长一律 `end - now`。

@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 隐私最小化（设计文档 §5.3）：仅 INTERNET + 位置。
+    <!-- 隐私最小化（docs/README.md ）：仅 INTERNET + 位置。
          精确位置是「可选」的：系统弹窗里选「大致」就只给粗略坐标，功能不受影响。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -54,6 +54,17 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- 1.8.0：App 快捷方式（长按桌面图标直达今日天气 / 城市列表）。
+                 launchMode 已是 singleTop，所以前台时再点走 onNewIntent、
+                 冷启动走 configureFlutterEngine 的补发，两条路都覆盖。
+                 落点 action 与 res/xml/shortcuts.xml 一致。 -->
+            <intent-filter>
+                <action android:name="com.qinglan.weather.SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

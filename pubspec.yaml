@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.7.0+10
+version: 1.8.0+11
 
 environment:
   sdk: ^3.14.0
@@ -34,6 +34,10 @@ dependencies:
   flutter_riverpod: ^3.5.0
   http: ^1.6.0
   shared_preferences: ^2.5.6
+  # 1.8.0：后台 isolate 要直接写原生小组件读的那个 prefs 文件（`weather_widget`）。
+  # 只有 Android 实现提供 `fileName` 选项，所以这里必须直接依赖它，
+  # 不能只靠 shared_preferences 的传递依赖（传递依赖的 API 不算稳定契约）。
+  shared_preferences_android: ^2.5.5
   timezone: ^0.11.2
   intl: ^0.20.3
   geolocator: ^14.0.1

@@ -5,7 +5,7 @@ import '../../domain/models/settings.dart';
 import '../../domain/search/l09_city_groups.dart';
 import '../cache/key_value_store.dart';
 
-/// 设置读写（SharedPreferences 单文件，§5.4）。
+/// 设置读写（SharedPreferences 单文件）。
 class SettingsStore {
   SettingsStore(this.store);
 

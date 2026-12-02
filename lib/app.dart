@@ -18,6 +18,7 @@ import 'state/weather_notifier.dart';
 import 'ui/layout/u06_text_scale.dart';
 import 'ui/material.dart';
 import 'ui/navigation/app_route_observer.dart';
+import 'ui/navigation/app_shortcut_bridge.dart';
 import 'ui/navigation/notification_tap_bridge.dart';
 import 'ui/screens/consent_screen.dart';
 import 'ui/screens/permission_intro_screen.dart';
@@ -195,6 +196,22 @@ class _HomeShell extends ConsumerWidget {
     // （用户上次可能已经关掉了提醒，进程重启后要把周期任务撤掉）。
     ref.watch(alertPollProvider.select((AlertPollState s) => s.isLoaded));
 
+    // 1.8.0：启动时做一次渠道迁移（把 1.7 的两个旧渠道删掉）。
+    //
+    // 为什么必须在启动时做而不是等用户拨开关：旧渠道的重要性已被系统锁死，
+    // 不删掉它，系统设置里会同时出现「天气提醒」与「天气提醒(旧)」两行，
+    // 用户很可能关掉的是新的那个。迁移本身幂等，每次启动都跑也无副作用。
+    ref.listen<NotificationState>(notificationProvider, (
+      NotificationState? previous,
+      NotificationState next,
+    ) {
+      // 只在「本地设置读完」那一刻跑一次：!isLoaded → isLoaded。
+      if (previous?.isLoaded == true || !next.isLoaded) return;
+      unawaited(
+        ref.read(notificationProvider.notifier).migrateLegacyChannels(),
+      );
+    });
+
     // 天气刷新成功（view 变化）→ 用最新数据覆盖每日通知内容；开关关闭时状态层直接忽略。
     // P2-3：同一次变化也同步到桌面小组件（只写城市/温度/天气文案，不含坐标）。
     ref.listen<WeatherState>(weatherStateProvider, (
@@ -261,7 +278,11 @@ class _HomeShell extends ConsumerWidget {
 
     // S-5：包一层导航桥。点通知（热点击或冷启动补取）后由它执行跳转，
     // 主屏本身不需要知道通知的存在。
-    return const NotificationTapBridge(child: HomeScreen());
+    // 1.8.0：再包一层快捷方式桥。两个桥互不相干（通知可能 pending，
+    // 快捷方式不会），所以各占一层，不合并成一个「事件总线」。
+    return const NotificationTapBridge(
+      child: AppShortcutBridge(child: HomeScreen()),
+    );
   }
 
   /// 打开突变提醒：先要权限，被拒就回滚开关。

@@ -78,7 +78,15 @@ class AlertPollNotifier extends Notifier<AlertPollState> {
   /// 任务的 `update` 策略双保险）。
   Future<void> syncWith(AppSettings settings) async {
     if (_disposed) return;
-    final AlertPollRegistration action = alertPollRegistrationFor(settings);
+    // 1.8.0：桌面上有没有小组件会改变「提醒关了还要不要留任务」的结论。
+    // 查不到就当作没有：最坏结果是关掉提醒后任务被取消，小组件退回
+    // 「只在打开 App 时更新」——那是 1.7.0 的既有行为，不会更糟。
+    final bool hasWidget = await _hasWidget();
+    if (_disposed) return;
+    final AlertPollRegistration action = alertPollRegistrationFor(
+      settings,
+      hasWidget: hasWidget,
+    );
     if (action == AlertPollRegistration.register) {
       final bool ok = await _scheduler.ensureRegistered();
       _set(
@@ -98,6 +106,17 @@ class AlertPollNotifier extends Notifier<AlertPollState> {
       await AlertPollSeenStore(ref.read(keyValueStoreProvider)).clear();
     } catch (_) {
       // 清不掉也不影响主流程（最坏是少提醒一次）。
+    }
+  }
+
+  /// 桌面上是否至少有一个小组件实例（1.8.0）。
+  ///
+  /// 走 [HomeWidgetService.hasWidgets]，平台查不到时返回 false。
+  Future<bool> _hasWidget() async {
+    try {
+      return await ref.read(homeWidgetServiceProvider).hasWidgets();
+    } catch (_) {
+      return false;
     }
   }
 

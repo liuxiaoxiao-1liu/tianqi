@@ -1,4 +1,4 @@
-// 设置页（§4.4）：单位、刷新间隔、减少动效与写实背景、每日通知、桌面小组件、逐源署名与隐私。
+// 设置页：单位、刷新间隔、减少动效与写实背景、每日通知、桌面小组件、逐源署名与隐私。
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +8,8 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 import '../../core/units.dart';
 import '../../data/background/background_limit.dart';
+import '../../data/notifications/notification_service.dart';
+import '../../data/widgets/widget_prefs.dart';
 import '../../domain/policy/s02_weather_change.dart';
 import '../../state/change_alert_notifier.dart';
 import '../../state/notification_notifier.dart';
@@ -42,6 +44,23 @@ Future<void> _requestPin(
       ),
     ),
   );
+}
+
+/// 打开系统的「本应用通知设置」，打不开就给出手动路径（1.8.0）。
+///
+/// 不静默失败：少数 ROM 把这个 intent 裁掉了，那时用户点按钮毫无反应，
+/// 会以为按钮是坏的。宁可多一条提示，也不留一个点了没反应的控件。
+Future<void> _openNotificationSettings(
+  BuildContext context,
+  NotificationNotifier notifier,
+) async {
+  final bool ok = await notifier.openSystemNotificationSettings();
+  if (!context.mounted) return;
+  if (!ok) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(UiStrings.notificationOpenFailed)));
+  }
 }
 
 /// 设置页「提醒哪些变化」里的一个分组开关。
@@ -103,7 +122,7 @@ Future<void> _setChangeKindGroup(
 /// 去关电池优化 / 去允许自启动。
 ///
 /// 为什么不是「自动修复」：能做的只有「跳到正确的系统页面」——电池优化可以弹
-/// 系统原生授权框（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，用途说明见 `docs/10`），
+/// 系统原生授权框（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，用途说明见 `docs/07-发布与合规.md`），
 /// 但厂商自启动页没有公开 API（实测 ColorOS 直接 `SecurityException`）。
 /// 所以只能「如实告知 + 一键跳转」，这也是社区通行做法。
 class _BackgroundLimitCard extends ConsumerStatefulWidget {
@@ -429,6 +448,19 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+              // 1.8.0：权限在、但用户在系统里把渠道关掉/调成静音了。
+              //
+              // 这两种失效长得一模一样（开关亮着、什么也没弹），但修法不同：
+              // 上面那条是「重新授权」，这条是「去通知设置把渠道档次调回来」。
+              // 合并成一句提示会让用户按错地方。
+              if (settings.changeAlertsEnabled && notification.needsSystemAttention)
+                _NotificationChannelHint(
+                  status: notification.system,
+                  onOpen: () => _openNotificationSettings(
+                    context,
+                    ref.read(notificationProvider.notifier),
+                  ),
+                ),
               const SizedBox(height: UiSpacing.md),
               // 联动：总开关关闭时，下面的敏感度与分类型都不该可点——
               // 置灰比「点了没反应」更能说明它们从属于总开关。
@@ -501,6 +533,17 @@ class SettingsScreen extends ConsumerWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: UiSpacing.xs),
+              // 1.8.0：后台会更新数据，但重画受系统 30 分钟广播限制。
+              // 不提前说，用户会以为「改了没生效」是 bug。
+              Text(
+                UiStrings.widgetRefreshHint,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.sm),
+              const _WidgetLastWriteRow(),
               const SizedBox(height: UiSpacing.sm),
               Wrap(
                 spacing: UiSpacing.sm,
@@ -673,6 +716,122 @@ class AboutEntryTile extends StatelessWidget {
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
+    );
+  }
+}
+
+/// 「小组件上次更新」一行（1.8.0）。
+///
+/// 存在意义：小组件的数据现在由后台写，用户在桌面上看不出「到底有没有在跑」。
+/// 这一行把 prefs 里的 `updatedAtMillis` 读出来，是最直接的证据。
+class _WidgetLastWriteRow extends StatefulWidget {
+  const _WidgetLastWriteRow();
+
+  @override
+  State<_WidgetLastWriteRow> createState() => _WidgetLastWriteRowState();
+}
+
+class _WidgetLastWriteRowState extends State<_WidgetLastWriteRow> {
+  int? _atMillis;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 读的是本机 prefs，不联网、不含坐标；失败就当「没写过」，不显示错误。
+    WidgetPrefs().readUpdatedAtMillis().then((int? value) {
+      if (!mounted) return;
+      setState(() {
+        _atMillis = value;
+        _loaded = true;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
+    final ThemeData theme = Theme.of(context);
+    final int? at = _atMillis;
+    final String text;
+    if (at == null || at <= 0) {
+      text = '${UiStrings.widgetLastWrite}${UiStrings.widgetNeverWritten}';
+    } else {
+      final DateTime time = DateTime.fromMillisecondsSinceEpoch(at);
+      String two(int v) => v.toString().padLeft(2, '0');
+      text =
+          '${UiStrings.widgetLastWrite}${time.month}月${time.day}日 '
+          '${two(time.hour)}:${two(time.minute)}';
+    }
+    return Text(
+      text,
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// 「通知被系统拦住了」的提示行（1.8.0）。
+///
+/// 与「未授予通知权限」那条分开：那条是 `POST_NOTIFICATIONS` 没给，
+/// 这条是权限在、但用户在系统设置里把**渠道**关掉或降成静音。
+/// 两者在界面上都表现为「开关亮着却收不到」，但用户要点的入口不同，
+/// 所以文案与按钮也分开。
+class _NotificationChannelHint extends StatelessWidget {
+  const _NotificationChannelHint({required this.status, required this.onOpen});
+
+  final NotificationSystemStatus status;
+
+  /// 去系统设置（失败时由调用方弹一句「请手动进入」）。
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 总闸关掉优先报总闸：渠道被降级通常只是总闸关掉后的连带结果，
+    // 先说「通知被关了」比列一串渠道名更容易懂。
+    final String text = status.enabled
+        ? UiStrings.notificationChannelMuted
+        : UiStrings.notificationChannelOff;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: UiSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.notifications_paused_outlined,
+            size: 16,
+            color: theme.colorScheme.error,
+          ),
+          const SizedBox(width: UiSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  text,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+                // 用文字按钮而不是整行可点：这行本身是可读文本，
+                // 整行做成按钮会让「想复制这句提示」变得困难。
+                TextButton(
+                  onPressed: onOpen,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(UiStrings.notificationOpenSettings),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

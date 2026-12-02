@@ -42,11 +42,18 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
         /**
          * 超过这个时长就认为展示数据「较旧」。
          *
-         * 只做本地时间判断：小组件依旧不联网、不定位，数据仍由 Flutter 侧写入。
+         * 只做本地时间判断：小组件依旧不联网、不定位，数据仍由 Dart 侧写入
+         * （1.8.0 起后台 isolate 也会写，见 `lib/data/widgets/widget_prefs.dart`）。
          * 系统的 updatePeriodMillis（30 分钟）只会调 onUpdate 重绘，
          * 于是最长 30 分钟后「数据较旧」标记就会自己出现。
+         *
+         * **1.8.0 从 6 小时收紧到 3 小时**：以前只有「App 在前台刷新」这一条
+         * 写入路径，6 小时是迁就「用户一天只开两三次」；现在后台周期任务
+         * 每小时都会刷（见 docs/02-前端.md），6 小时会让真正坏掉的刷新（离线、
+         * 数据源降级）在桌面上静默太久。3 小时 = 1 小时档连漏三轮，
+         * 正好是「确实出问题了」而不是「偶尔一次没成功」。
          */
-        private const val STALE_AFTER_MILLIS = 6L * 60L * 60L * 1000L
+        private const val STALE_AFTER_MILLIS = 3L * 60L * 60L * 1000L
 
         /** 两种规格都要刷新：同一份数据，布局不同。 */
         fun updateAll(context: Context) {
@@ -83,7 +90,7 @@ abstract class BaseWeatherWidgetProvider : AppWidgetProvider() {
             val data = WeatherWidgetStore.read(context)
             val views = RemoteViews(context.packageName, layoutRes)
 
-            // 「数据较旧」只在本来就有更新时间、且确实超过 6 小时时追加。
+            // 「数据较旧」只在本来就有更新时间、且确实超过阈值时追加。
             // updated 为空 → 整行仍然隐藏（此时 condition 是「打开应用查看天气」引导）。
             val updatedText = staleAwareUpdatedText(context, data)
 

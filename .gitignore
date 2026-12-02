@@ -69,3 +69,6 @@ key.properties
 
 # 离屏渲染预览产物（scene_render_preview_test 生成，仅供本地肉眼核对）
 test/goldens/
+
+# 真机截图（工具产物，不入库）
+/screenshots/

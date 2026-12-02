@@ -7,7 +7,7 @@
 #
 # 用法：
 #   scripts/screenshot.sh --check                  # 只检查 adb 与设备，不截图
-#   scripts/screenshot.sh --shot NAME              # 截当前屏 → docs/screenshots/NAME.png
+#   scripts/screenshot.sh --shot NAME              # 截当前屏 → screenshots/NAME.png
 #   scripts/screenshot.sh --out DIR --shot NAME    # 指定输出目录
 #   scripts/screenshot.sh                          # 交互式：按提示逐屏截图
 #   scripts/screenshot.sh --auto                   # 用 am start 拉起 App 回主屏后截 home.png
@@ -20,7 +20,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 ROOT=$(pwd)
-OUT_DIR="docs/screenshots"
+OUT_DIR="screenshots"
 APP_ID="${APP_ID:-com.qinglan.weather}"
 
 # 交互式流程要截的屏（顺序即建议的浏览顺序）。
@@ -43,7 +43,7 @@ P4-6 截图管线（bash + adb，不依赖坐标/分辨率）
 
 用法：
   bash scripts/screenshot.sh --check                 只检查 adb 与设备，不截图
-  bash scripts/screenshot.sh --shot NAME             截当前屏到 docs/screenshots/NAME.png
+  bash scripts/screenshot.sh --shot NAME             截当前屏到 screenshots/NAME.png
   bash scripts/screenshot.sh --out DIR --shot NAME   截到指定目录（相对路径按项目根解析）
   bash scripts/screenshot.sh                         交互式：手动切页，按回车逐张截图
   bash scripts/screenshot.sh --auto                  拉起 App 回主屏，截 home.png

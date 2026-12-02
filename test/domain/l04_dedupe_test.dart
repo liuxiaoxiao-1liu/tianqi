@@ -1,4 +1,4 @@
-// L-04 同名去重（04 §L-04）。
+// L-04 同名去重。
 //
 // 断言：同 name 同 admin1 留高分；不同 country 都保留；admin1 null 退化 country_code。
 import 'package:flutter_test/flutter_test.dart';

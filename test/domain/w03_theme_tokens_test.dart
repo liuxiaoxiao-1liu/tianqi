@@ -1,4 +1,4 @@
-// W-03 主题令牌选择（03 §W-03）。
+// W-03 主题令牌选择。
 //
 // 断言：全部 kind × {true,false} 都有令牌；渐变三色互不相同；
 // 昼夜共用类型（fog/thunder/snow）的 day/night 渐变相同；未知 kind fallback 到 UNKNOWN。

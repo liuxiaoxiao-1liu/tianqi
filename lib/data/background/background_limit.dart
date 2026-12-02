@@ -14,7 +14,7 @@ import 'package:flutter/services.dart';
 /// 不声明它的话，`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 会被系统静默降级成
 /// 「电池优化列表页」——用户看到一屏应用列表，不知道要选哪个，实测转化极差。
 /// 声明后能弹**系统原生授权框**（只问这一个应用），点一下就好。
-/// 代价是商店要解释用途；本应用对此的说明见 `docs/10`（后台唤醒权限一节）。
+/// 代价是商店要解释用途；本应用对此的说明见 `docs/07-发布与合规.md`（后台唤醒权限一节）。
 ///
 /// 原生实现见 `android/app/src/main/kotlin/com/qinglan/weather/BackgroundLimit.kt`。
 class BackgroundLimitStatus {

@@ -1,4 +1,4 @@
-/// 逐小时点（02 §4.2）：数组等长，元素可 null（T-02 元素级缺失）。
+/// 逐小时点（docs/05-接口与数据契约.md）：数组等长，元素可 null（T-02 元素级缺失）。
 class HourPoint {
   const HourPoint({
     required this.time,

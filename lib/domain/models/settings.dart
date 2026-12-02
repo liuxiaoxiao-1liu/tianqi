@@ -2,7 +2,7 @@ import '../../core/units.dart';
 import '../policy/s02_weather_change.dart';
 import 'location.dart';
 
-/// 设置项（设计文档 §4.4）。
+/// 设置项（docs/02-前端.md）。
 class AppSettings {
   const AppSettings({
     this.units = UnitSet.metric,

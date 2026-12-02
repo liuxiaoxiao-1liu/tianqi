@@ -1,4 +1,4 @@
-// C-08 错误分类矩阵（04 §C-08）。
+// C-08 错误分类矩阵。
 //
 // 断言：每行的判定与动作；复合错误以最后一次为准。
 import 'package:flutter_test/flutter_test.dart';

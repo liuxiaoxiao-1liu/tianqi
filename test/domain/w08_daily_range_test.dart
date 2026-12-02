@@ -1,4 +1,4 @@
-// W-08 日温区间归一化（03 §W-08）。
+// W-08 日温区间归一化。
 //
 // 断言：span=0；l == r；min > max 容错；输出 ∈ [0,1]；缺失日占位。
 import 'package:flutter_test/flutter_test.dart';

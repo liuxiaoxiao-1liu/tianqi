@@ -376,7 +376,7 @@ void main() {
       expect(v.hasCurve, isFalse);
     });
 
-    test('温度元素全为 null（02 §4.2 元素可空）→ 解码不崩、曲线不产生 NaN', () {
+    test('温度元素全为 null（元素可空）→ 解码不崩、曲线不产生 NaN', () {
       final json = validForecastJson(startTime: kDayStart, hours: 48, days: 2);
       final temps = (json['hourly'] as Map)['temperature_2m'] as List;
       for (var i = 0; i < temps.length; i++) {

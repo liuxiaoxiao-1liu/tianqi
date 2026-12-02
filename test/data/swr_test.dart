@@ -1,4 +1,4 @@
-// C-03 stale-while-revalidate 状态机（04 §C-03）。
+// C-03 stale-while-revalidate 状态机。
 //
 // 断言：冷启动；命中新鲜不发请求；刚过期先 stale 再 fresh；后台失败仍显示 stale；
 // 无缓存失败 → ERROR；连续两次 refresh 只发一次请求（配合 C-04）。

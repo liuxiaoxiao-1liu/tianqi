@@ -70,7 +70,7 @@ class Snapshot {
     aqiTrend: aqiTrend ?? this.aqiTrend,
   );
 
-  /// 缓存序列化（02 §8）：存**原始字段名**，时间一律 int64 秒。
+  /// 缓存序列化（docs/05-接口与数据契约.md）：存**原始字段名**，时间一律 int64 秒。
   Map<String, dynamic> toCacheJson() => {
     'schemaVersion': schemaVersion,
     'key': key,

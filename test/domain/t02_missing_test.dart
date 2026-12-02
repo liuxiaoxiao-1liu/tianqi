@@ -1,4 +1,4 @@
-// T-02 缺失值语义（03 §T-02）。
+// T-02 缺失值语义。
 //
 // 断言：mean([null]) → null；mean([1,null,3]) → 2；maxBy 全 null → null；
 // NaN/Infinity 视为缺失（不能污染均值与曲线纵轴）。

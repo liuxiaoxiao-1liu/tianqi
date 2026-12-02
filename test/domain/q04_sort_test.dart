@@ -1,4 +1,4 @@
-// Q-04 污染物排序与首要污染物（03 §Q-04）。
+// Q-04 污染物排序与首要污染物。
 //
 // 断言：同 iaqi 顺序稳定、primary 置顶、primary 不在列表不标记、空列表。
 import 'package:flutter_test/flutter_test.dart';

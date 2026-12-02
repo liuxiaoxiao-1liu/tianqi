@@ -1,4 +1,4 @@
-// 搜索页（§4.3）：输入框 + IME composing 防抖（L-05）、候选列表（L-03/L-04）、
+// 搜索页：输入框 + IME composing 防抖（L-05）、候选列表（L-03/L-04）、
 // 空态/负缓存（L-06/L-07）、下拉重试、键盘态滚动。
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

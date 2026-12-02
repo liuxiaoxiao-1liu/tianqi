@@ -36,7 +36,7 @@ Map<String, dynamic> _payload() => <String, dynamic>{
           'type': 'airport',
           'rank': '95',
         },
-        // 缺 lat 的脏数据应被丢弃，不能崩（契约 §4.2 元素级可空）
+        // 缺 lat 的脏数据应被丢弃，不能崩（docs/05-接口与数据契约.md 元素级可空）
         <String, dynamic>{'name': '坏数据', 'id': 'x'},
       ],
     };

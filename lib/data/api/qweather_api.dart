@@ -28,8 +28,8 @@ import 'app_identity.dart';
 /// - 城市搜索用 `v2` GeoAPI（`/geo/v2/city/lookup`）。
 ///
 /// 计费：与天气服务同属「天气和基础服务」分组，每月前 5 万次请求免费。
-/// 合规：和风条款禁止批量缓存/预下载地理数据，这里只按用户查询实时请求（05 §9）；
-/// 预警必须保留原始发布机构与发布时间（05 §9）。
+/// 合规：和风条款禁止批量缓存/预下载地理数据，这里只按用户查询实时请求（docs/05-接口与数据契约.md）；
+/// 预警必须保留原始发布机构与发布时间（docs/05-接口与数据契约.md）。
 class QWeatherApi {
   QWeatherApi({
     required this.host,
@@ -333,7 +333,7 @@ class QWeatherApi {
 
   // ---------------- GeoAPI（L-02/L-06）----------------
 
-  /// 城市搜索（失败返回 Err；无结果返回空列表而不是错误，契约 §2.3）。
+  /// 城市搜索（失败返回 Err；无结果返回空列表而不是错误，docs/05-接口与数据契约.md）。
   Future<Result<List<GeoCandidate>>> cityLookup(
     String query, {
     int number = 20,

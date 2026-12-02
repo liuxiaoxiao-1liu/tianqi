@@ -23,6 +23,7 @@ class NotificationState {
     this.minute = NotificationStore.defaultMinute,
     this.isLoaded = false,
     this.lastError,
+    this.system = NotificationSystemStatus.unknown,
   });
 
   final bool enabled;
@@ -37,12 +38,23 @@ class NotificationState {
   /// 打开失败的原因（例如权限被拒）；成功后清空。
   final NotificationError? lastError;
 
+  /// 系统侧能不能真的弹出来（1.8.0）。
+  ///
+  /// 与 [lastError] 分工不同：那个是「这次动作失败了」，这个是「现在的系统状态」。
+  /// 用户可以在系统设置里随时把渠道关掉——那时开关还亮着、本次也没报错，
+  /// 只有这个字段能解释「为什么没收到」。
+  final NotificationSystemStatus system;
+
+  /// 需要把「通知被系统拦住了」显示给用户。
+  bool get needsSystemAttention => system.needsAttention;
+
   NotificationState copyWith({
     bool? enabled,
     int? hour,
     int? minute,
     bool? isLoaded,
     NotificationError? lastError,
+    NotificationSystemStatus? system,
     bool clearError = false,
   }) => NotificationState(
     enabled: enabled ?? this.enabled,
@@ -50,6 +62,7 @@ class NotificationState {
     minute: minute ?? this.minute,
     isLoaded: isLoaded ?? this.isLoaded,
     lastError: clearError ? null : (lastError ?? this.lastError),
+    system: system ?? this.system,
   );
 
   @override
@@ -59,10 +72,12 @@ class NotificationState {
       other.hour == hour &&
       other.minute == minute &&
       other.isLoaded == isLoaded &&
-      other.lastError == lastError;
+      other.lastError == lastError &&
+      other.system == system;
 
   @override
-  int get hashCode => Object.hash(enabled, hour, minute, isLoaded, lastError);
+  int get hashCode =>
+      Object.hash(enabled, hour, minute, isLoaded, lastError, system);
 }
 
 /// 每日通知的状态编排（P2-2）。
@@ -103,11 +118,57 @@ class NotificationNotifier extends Notifier<NotificationState> {
         isLoaded: true,
       ),
     );
-    if (!saved.enabled) return;
+    if (!saved.enabled) {
+      // 开关关着也要查一次系统状态：用户可能是「关了我们的开关」而系统那边
+      // 还留着旧渠道的静音设置，下次打开时会立刻失效，提前解释比事后猜好。
+      await refreshSystemStatus();
+      return;
+    }
     // App 启动且已开启 → 重新排一次。此时天气可能还没出首屏，
     // 先用兜底正文，等 view 到达再由 onWeatherUpdated 覆盖。
     await _service.init();
     await _scheduleNow();
+    await refreshSystemStatus();
+  }
+
+  /// 重读系统侧状态（1.8.0）。
+  ///
+  /// 调用的时机：启动、回到前台、用户拨开关、设置页进入。
+  /// 任何异常都不改变现状（[NotificationSystemStatus.unknown] 视为健康），
+  /// 不能因为「查不到」就让用户看到一条错误提示。
+  Future<void> refreshSystemStatus() async {
+    NotificationSystemStatus status;
+    try {
+      status = await _service.systemStatus();
+    } catch (_) {
+      return;
+    }
+    if (_disposed) return;
+    if (state.system == status) return;
+    _set(state.copyWith(system: status));
+  }
+
+  /// 删掉 1.8.0 之前建的两个旧渠道（一次性）。
+  ///
+  /// 幂等：渠道不存在时删除是空操作，因此每次启动都调一次也不会怎样；
+  /// 之所以还要做，是因为**渠道重要性不可改**——不换 id 就永远改不了
+  /// 「不弹横幅」这个行为（详见 `change_alert_schedule.dart` 的常量注释）。
+  Future<void> migrateLegacyChannels() async {
+    try {
+      await _service.init();
+      await _service.deleteLegacyChannels();
+    } catch (_) {
+      // 删不掉最坏是系统设置里多两行旧渠道，不影响新渠道工作。
+    }
+  }
+
+  /// 打开系统通知设置页；返回 false 表示系统没有这个入口。
+  Future<bool> openSystemNotificationSettings() async {
+    try {
+      return await _service.openSystemNotificationSettings();
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _ensureLoaded() async {
